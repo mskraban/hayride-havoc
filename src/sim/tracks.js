@@ -1,0 +1,141 @@
+// Track layouts. Points are [x, z, halfWidth] in metres. Positions of features use
+// "at" = control point index plus fraction (2.5 = halfway between point 2 and 3).
+
+export const TRACKS = [
+  {
+    id: 'farm',
+    name: 'Turnip Valley',
+    blurb: 'Hay ramps, a mud pond and a shortcut straight through the old barn.',
+    theme: 'farm',
+    laps: 3,
+    points: [
+      [0, -150, 10], [80, -150, 10], [150, -130, 10], [195, -80, 10.5], [200, -10, 10], [175, 50, 10],
+      [120, 75, 9.5], [70, 110, 9.5], [75, 170, 10], [40, 215, 10], [-30, 220, 10], [-80, 185, 10],
+      [-95, 120, 10], [-140, 85, 10], [-190, 40, 10], [-205, -30, 10.5], [-180, -100, 10], [-110, -145, 10], [-50, -152, 10],
+    ],
+    hills: [{ at: 3.4, len: 70, h: 4 }, { at: 15.0, len: 60, h: 3 }, { at: 7.6, len: 46, h: 2.2 }],
+    ramps: [
+      { at: 1.45, len: 12, h: 2.2, half: 4.5, off: 0 },
+      { at: 9.55, len: 14, h: 2.6, half: 10, off: 0, pit: 14 },
+    ],
+    boosts: [{ at: 5.5, off: 0 }, { at: 16.6, off: -3 }],
+    items: [1.0, 6.6, 13.4, 18.2],
+    shortcut: {
+      from: 11.7, to: 17.55, w: 5, rough: 0.84,
+      points: [[-100, 70, 5], [-112, -10, 5], [-118, -128, 5]],
+      ramps: [{ at: 0.5, len: 8, h: 1.6, half: 5, off: 0 }],
+      label: 'Barn shortcut',
+    },
+  },
+  {
+    id: 'snow',
+    name: 'Frostbite Peaks',
+    blurb: 'Slippery ice, a giant crevasse jump and a secret ice cave.',
+    theme: 'snow',
+    laps: 3,
+    points: [
+      [0, -170, 10], [90, -175, 10], [160, -150, 10], [185, -95, 10], [150, -40, 10], [95, -20, 10],
+      [70, 30, 10], [100, 80, 10], [165, 100, 10], [200, 150, 10], [180, 210, 10], [110, 230, 10],
+      [30, 215, 10], [-30, 170, 10], [-60, 100, 10], [-120, 80, 10], [-175, 40, 10.5], [-195, -40, 10.5],
+      [-170, -110, 10], [-100, -160, 10],
+    ],
+    hills: [{ at: 9.4, len: 80, h: 7 }, { at: 13.6, len: 50, h: 3 }, { at: 0.6, len: 50, h: 2 }],
+    ramps: [
+      { at: 1.5, len: 12, h: 2.2, half: 4.5, off: 2 },
+      { at: 16.55, len: 15, h: 2.8, half: 10.5, off: 0, pit: 15 },
+    ],
+    boosts: [{ at: 8.5, off: 0 }, { at: 17.6, off: 2 }],
+    items: [0.75, 3.3, 10.5, 15.0, 18.5],
+    ice: [{ at: 2.5, len: 34 }, { at: 12.0, len: 36 }],
+    shortcut: {
+      from: 3.6, to: 8, w: 4.6, rough: 0.9, icy: true,
+      points: [[146, -12, 4.6], [130, 30, 4.6], [150, 62, 4.6]],
+      ramps: [],
+      label: 'Ice cave',
+    },
+  },
+  {
+    id: 'lava',
+    name: 'Magma Mayhem',
+    blurb: 'Leap the lava rivers and dare the wobbly rope bridge.',
+    theme: 'lava',
+    laps: 3,
+    points: [
+      [0, -160, 10], [80, -170, 10], [150, -140, 10], [170, -80, 9.5], [130, -30, 9.5], [160, 30, 10],
+      [200, 90, 10], [170, 160, 10], [100, 180, 10], [50, 130, 9.5], [0, 150, 9.5], [-40, 200, 10],
+      [-110, 190, 10], [-150, 130, 10], [-130, 70, 9.5], [-170, 10, 10], [-200, -60, 10.5], [-160, -130, 10.5], [-80, -165, 10],
+    ],
+    hills: [{ at: 13.5, len: 60, h: 5 }, { at: 5.4, len: 50, h: 3 }],
+    ramps: [
+      { at: 1.4, len: 12, h: 2.2, half: 4.5, off: -2 },
+      { at: 16.55, len: 15, h: 2.8, half: 10.5, off: 0, pit: 15 },
+      { at: 6.5, len: 13, h: 2.4, half: 10, off: 0, pit: 12 },
+    ],
+    boosts: [{ at: 2.4, off: 0 }, { at: 12.4, off: 2 }, { at: 17.8, off: 0 }],
+    items: [0.8, 5.0, 12.0, 15.5],
+    shortcut: {
+      from: 7.6, to: 11.4, w: 4.2, rough: 0.95,
+      points: [[64, 206, 4.2], [20, 216, 4.2], [-16, 212, 4.2]],
+      ramps: [],
+      label: 'Rope bridge',
+      bridge: true,
+    },
+  },
+  {
+    id: 'beach',
+    name: 'Coconut Cove',
+    blurb: 'Sun, sand and palm trees. Jump the lagoon inlet and race the wobbly pier.',
+    theme: 'beach',
+    laps: 3,
+    points: [
+      [0, -170, 10], [90, -172, 10], [160, -148, 10], [200, -95, 10], [205, -25, 10], [170, 25, 9.5],
+      [110, 40, 9.5], [60, 70, 9.5], [55, 130, 10], [80, 190, 10], [105, 235, 10], [70, 275, 10],
+      [0, 288, 10], [-65, 262, 10], [-100, 215, 10], [-120, 150, 10], [-165, 100, 10], [-210, 40, 10.5],
+      [-215, -40, 10.5], [-180, -110, 10], [-105, -160, 10],
+    ],
+    hills: [{ at: 6.5, len: 50, h: 3 }, { at: 16.2, len: 70, h: 4 }, { at: 11.5, len: 40, h: 1.5 }],
+    ramps: [
+      { at: 1.4, len: 12, h: 2.2, half: 4.5, off: 2 },
+      { at: 3.45, len: 14, h: 2.6, half: 10, off: 0, pit: 14 },
+    ],
+    boosts: [{ at: 7.6, off: 0 }, { at: 18.4, off: -2 }],
+    items: [0.8, 4.6, 10.4, 15.2, 19.2],
+    shortcut: {
+      from: 8.4, to: 14.8, w: 4.4, rough: 0.86,
+      points: [[52, 205, 4.4], [28, 232, 4.4], [-20, 238, 4.4], [-68, 210, 4.4]],
+      ramps: [],
+      label: 'Old pier',
+      bridge: true,
+    },
+  },
+  {
+    id: 'canyon',
+    name: 'Dusty Gulch',
+    blurb: 'Roar down Main Street, leap the canyon and sneak through the old gold mine.',
+    theme: 'canyon',
+    laps: 3,
+    points: [
+      [0, -180, 10], [100, -182, 10], [175, -160, 10], [215, -105, 10], [250, -40, 10], [275, 30, 10],
+      [250, 95, 10], [195, 125, 10], [130, 120, 9.5], [80, 90, 9.5], [30, 110, 9.5], [-20, 160, 10],
+      [-90, 170, 10], [-150, 130, 10], [-160, 60, 10], [-120, 0, 10], [-150, -60, 10], [-200, -110, 10.5],
+      [-170, -170, 10], [-90, -185, 10],
+    ],
+    hills: [{ at: 9.5, len: 60, h: 4 }, { at: 16.5, len: 60, h: 3 }, { at: 5.0, len: 60, h: 2.5 }],
+    ramps: [
+      { at: 0.75, len: 12, h: 2.2, half: 4.5, off: -2 },
+      { at: 13.6, len: 15, h: 2.8, half: 10.5, off: 0, pit: 15 },
+      { at: 10.5, len: 10, h: 1.8, half: 4, off: 3 },
+    ],
+    boosts: [{ at: 1.6, off: 0 }, { at: 8.6, off: 0 }, { at: 15.5, off: 2 }],
+    items: [0.4, 4.0, 9.2, 12.5, 17.0],
+    shortcut: {
+      from: 3.2, to: 7.8, w: 4.6, rough: 0.9,
+      points: [[225, -45, 4.6], [218, 30, 4.6], [200, 85, 4.6], [170, 110, 4.6]],
+      ramps: [],
+      label: 'Gold mine',
+      mine: true,
+    },
+  },
+];
+
+export const trackById = id => TRACKS.find(t => t.id === id) || TRACKS[0];

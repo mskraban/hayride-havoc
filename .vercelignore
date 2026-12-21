@@ -1,0 +1,5 @@
+tests/
+serve.mjs
+docs/
+.claude/
+README.md

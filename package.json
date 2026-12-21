@@ -1,0 +1,1 @@
+{"name":"hayride-havoc","private":true,"type":"module","scripts":{"test":"node tests/sim-test.mjs","start":"node serve.mjs"}}

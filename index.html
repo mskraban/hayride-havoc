@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Hayride Havoc</title>
+<meta name="claude:search" content="Hayride Havoc is a 3D cartoon kart racing game in the browser. Pick a farm-animal racer, then race seven computer rivals over five tracks with jumps, drifts, shortcuts and silly power-ups like cream pies and whoopee cushions. Online races with friends by room code, plus lit, textured 3D graphics with shadows and keyboard, gamepad and touch controls.">
+<meta name="theme-color" content="#2f95ff">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Titillium+Web:ital,wght@0,600;0,700;0,900;1,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- loading -->
+<div id="loading" class="screen show"><div class="logo small">Hayride<br>Havoc</div><p id="loadMsg">Warming up the engines…</p></div>
+
+<!-- main menu -->
+<section id="menu" class="screen">
+  <div class="menuBox">
+    <h1 class="logo">Hayride<br>Havoc</h1>
+    <p class="tagline">Barnyard kart racing. Pies fly. Cushions honk.</p>
+    <div class="menuBtns">
+      <button class="btn big primary" id="btnPlay" data-tip="Pick your racer and a track, then race!">Race!</button>
+      <button class="btn" id="btnOnline" data-tip="Race your friends over the internet: host a room or join one with a code">Race online</button>
+      <button class="btn" id="btnHelp" data-tip="Controls, drifting, jumps and what every item does">How to play</button>
+      <button class="btn" id="btnSettings" data-tip="Volume, interface size, graphics quality and controls">Settings</button>
+    </div>
+    <p class="menuStats" id="menuStats"></p>
+  </div>
+</section>
+
+<!-- online lobby -->
+<section id="online" class="screen">
+  <div class="panel setupPanel onlinePanel">
+    <div class="setupHead">
+      <button class="btn small ghost" id="btnOnlineBack" data-tip="Leave and go back to the menu (Esc)">‹ Back</button>
+      <h2>Race online</h2>
+    </div>
+    <div id="onChoose" class="helpGrid">
+      <div class="helpCard"><h3>Host a race</h3><p>Get a room code and send it to your friends. You pick the track and start the race.</p>
+        <button class="btn primary wide" id="btnHost" data-tip="Create a room and get a code to share">Create room</button></div>
+      <div class="helpCard"><h3>Join a race</h3><p>Type the code your friend sent you.</p>
+        <div class="joinRow"><input id="joinCode" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false" aria-label="Room code" data-tip="The 5-letter room code from the host">
+        <button class="btn primary" id="btnJoin" data-tip="Join the room with this code">Join</button></div></div>
+    </div>
+    <div id="onLobby" hidden>
+      <div class="roomCode">Room code <b id="roomCode">-----</b>
+        <button class="btn small" id="btnCopyCode" data-tip="Copy the room code so you can paste it to your friends">Copy</button></div>
+      <h3>Players <span id="playerCount"></span></h3>
+      <ul class="playerList" id="playerList"></ul>
+      <h3>Your racer</h3>
+      <div class="charGrid" id="onChars"></div>
+      <h3>Track</h3>
+      <div class="seg" id="segOnTrack"></div>
+      <div class="optRow">
+        <div class="seg" id="segOnLaps" data-tip="How many laps the race lasts"><span class="segLabel">Laps</span><button data-v="1">1</button><button data-v="3">3</button><button data-v="5">5</button></div>
+        <div class="seg" id="segOnAi" data-tip="Fill the empty grid places with computer racers, or race only each other"><span class="segLabel">Computer racers</span><button data-v="fill">Fill up</button><button data-v="none">None</button></div>
+        <div class="seg" id="segOnDiff" data-tip="How good the computer racers are"><span class="segLabel">Rivals</span><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button></div>
+      </div>
+      <button class="btn big primary wide" id="btnOnlineStart" data-tip="Start the race for everyone in the room">Start race</button>
+    </div>
+    <p class="onStatus" id="onStatus"></p>
+  </div>
+</section>
+
+<!-- race setup -->
+<section id="setup" class="screen">
+  <div class="panel setupPanel">
+    <div class="setupHead">
+      <button class="btn small ghost" id="btnSetupBack" data-tip="Back to the main menu">‹ Back</button>
+      <h2>Choose your racer</h2>
+    </div>
+    <div class="charGrid" id="charGrid"></div>
+    <div class="charInfo" id="charInfo"></div>
+    <h2>Choose a track</h2>
+    <div class="trackGrid" id="trackGrid"></div>
+    <div class="optRow">
+      <div class="seg" id="segDiff" data-tip="How fast and clever the computer racers are">
+        <span class="segLabel">Rivals</span>
+        <button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button>
+      </div>
+      <div class="seg" id="segLaps" data-tip="How many laps the race lasts">
+        <span class="segLabel">Laps</span>
+        <button data-v="1">1</button><button data-v="3">3</button><button data-v="5">5</button>
+      </div>
+    </div>
+    <button class="btn big primary wide" id="btnStart" data-tip="Start the race (Enter)">Start race</button>
+  </div>
+</section>
+
+<!-- HUD -->
+<section id="hud" class="screen">
+  <div class="hudTop">
+    <div class="hudLeft">
+      <div class="place" id="hudPlace" data-tip="Your position in the race">1<sup>st</sup></div>
+      <div class="lap" id="hudLap">Lap 1/3</div>
+    </div>
+    <div class="itemSlot" id="hudItem" data-tip="Your item. Drive through a ? box to get one, press E (or the Item button) to use it."><div class="itemIcon" id="hudItemIcon"></div></div>
+    <div class="hudRight">
+      <div class="time" id="hudTime">0:00.00</div>
+      <div class="lapTime" id="hudLapTime">Lap 0:00.00</div>
+      <div class="best" id="hudBest"></div>
+    </div>
+  </div>
+  <button class="btn icon pauseBtn" id="btnPause" data-tip="Pause (Esc)" aria-label="Pause">❚❚</button>
+  <canvas class="minimap" id="minimap" width="200" height="200"></canvas>
+  <div class="speedo"><b id="hudSpeed">0</b><small>km/h</small><div class="driftBar"><i id="hudDrift"></i></div></div>
+  <div class="bigMsg" id="bigMsg"></div>
+  <div class="toast" id="toast"></div>
+  <div class="coach" id="coach"></div>
+  <div class="wrongWay" id="wrongWay">Wrong way! ↺</div>
+  <div class="splat" id="splat"></div>
+  <div class="fps" id="fps"></div>
+</section>
+
+<!-- touch controls -->
+<section id="touch" class="screen">
+  <div class="tGroup tLeft">
+    <button class="tBtn steer" data-touch="left" aria-label="Steer left">◀</button>
+    <button class="tBtn steer" data-touch="right" aria-label="Steer right">▶</button>
+  </div>
+  <div class="tGroup tRight">
+    <button class="tBtn small" data-touch="brake" aria-label="Brake or reverse">Brake</button>
+    <button class="tBtn item" data-touch="item" aria-label="Use item">Item</button>
+    <button class="tBtn drift" data-touch="drift" aria-label="Drift and hop">Drift</button>
+    <button class="tBtn small gas" data-touch="gas" aria-label="Accelerate">Gas</button>
+  </div>
+</section>
+
+<!-- pause -->
+<section id="pause" class="screen modalBack">
+  <div class="panel narrow">
+    <h2>Paused</h2>
+    <button class="btn big primary wide" id="btnResume" data-tip="Back to the race (Esc)">Resume</button>
+    <button class="btn wide" id="btnRestart" data-tip="Start this race again from the grid">Restart race</button>
+    <button class="btn wide" id="btnPauseHelp" data-tip="Controls and items">How to play</button>
+    <button class="btn wide" id="btnPauseSettings" data-tip="Volume, interface size, graphics quality">Settings</button>
+    <button class="btn wide ghost" id="btnQuit" data-tip="Leave this race and go back to the menu">Quit to menu</button>
+  </div>
+</section>
+
+<!-- results -->
+<section id="results" class="screen modalBack">
+  <div class="panel resultsPanel">
+    <h2 id="resTitle">Finished!</h2>
+    <p class="resSub" id="resSub"></p>
+    <div class="resBadges" id="resBadges"></div>
+    <table class="resTable"><thead><tr><th>#</th><th>Racer</th><th>Time</th><th>Best lap</th></tr></thead><tbody id="resBody"></tbody></table>
+    <div class="resBtns">
+      <button class="btn big primary" id="btnAgain" data-tip="Same track, same racer, new race">Race again</button>
+      <button class="btn" id="btnNext" data-tip="Go straight to the next track">Next track ›</button>
+      <button class="btn ghost" id="btnResMenu" data-tip="Choose a different racer or track">Change racer or track</button>
+    </div>
+  </div>
+</section>
+
+<!-- settings -->
+<section id="settings" class="screen modalBack">
+  <div class="panel narrow">
+    <h2>Settings</h2>
+    <label class="field" data-tip="Loudness of everything"><span>Master volume</span><input type="range" id="setMaster" min="0" max="1" step="0.05"></label>
+    <label class="field" data-tip="Loudness of the music"><span>Music</span><input type="range" id="setMusic" min="0" max="1" step="0.05"></label>
+    <label class="field" data-tip="Loudness of engines, pies and other sounds"><span>Sound effects</span><input type="range" id="setSfx" min="0" max="1" step="0.05"></label>
+    <div class="field" data-tip="Makes buttons and text bigger or smaller"><span>Interface size</span>
+      <div class="seg" id="segUi"><button data-v="0.85">S</button><button data-v="1">M</button><button data-v="1.18">L</button><button data-v="1.36">XL</button></div></div>
+    <div class="field" data-tip="Lower quality runs faster on older phones and laptops. Auto picks for you."><span>Graphics</span>
+      <div class="seg" id="segQuality"><button data-v="auto">Auto</button><button data-v="low">Low</button><button data-v="medium">Medium</button><button data-v="high">High</button></div></div>
+    <div class="field" data-tip="Show the on-screen buttons for phones and tablets"><span>Touch buttons</span>
+      <div class="seg" id="segTouch"><button data-v="auto">Auto</button><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+    <label class="check" data-tip="On touch screens your kart drives forward by itself, so you only steer"><input type="checkbox" id="setAutoGas"><span>Auto-accelerate on touch</span></label>
+    <label class="check" data-tip="Small camera wobble when you crash or land"><input type="checkbox" id="setShake"><span>Camera shake</span></label>
+    <label class="check" data-tip="Helpful hints during races"><input type="checkbox" id="setTips"><span>Show tips while racing</span></label>
+    <label class="check" data-tip="Show how many frames per second the game draws"><input type="checkbox" id="setFps"><span>Show frame rate</span></label>
+    <button class="btn small ghost" id="btnResetProgress" data-tip="Forget best laps and medals. Settings are kept.">Reset best times</button>
+    <button class="btn big primary wide" id="btnSettingsDone">Done</button>
+  </div>
+</section>
+
+<!-- help -->
+<section id="help" class="screen modalBack">
+  <div class="panel helpPanel">
+    <h2>How to play</h2>
+    <div class="helpGrid">
+      <div class="helpCard"><h3>Drive</h3><p>Hold <kbd>↑</kbd>/<kbd>W</kbd> to go, <kbd>↓</kbd>/<kbd>S</kbd> to brake or reverse, steer with <kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd>. On a phone the kart drives itself; you steer with ◀ ▶.</p><p class="hint">At the start you can hold gas any time. Press it while “1” is showing for a rocket start.</p></div>
+      <div class="helpCard"><h3>Drift for turbo</h3><p>Hold <kbd>Space</kbd> (or Drift) while turning. Sparks change colour the longer you drift: <b class="c1">blue</b>, <b class="c2">orange</b>, <b class="c3">purple</b>. Let go for a turbo boost.</p></div>
+      <div class="helpCard"><h3>Jumps</h3><p>Hit ramps fast. Tap <kbd>Space</kbd> in the air for a trick, and land it for a boost. A clean, straight landing gives a small boost too. Miss the jump and you'll land in the mud, a crevasse, lava, the sea or the canyon.</p></div>
+      <div class="helpCard"><h3>Race online</h3><p>One player presses <b>Create room</b> and sends the 5-letter code. Friends press <b>Race online</b>, type the code and join. Up to 8 players; the host picks the track and starts.</p></div>
+      <div class="helpCard"><h3>Shortcuts</h3><p>Every track hides one: through the barn, an ice cave, a rope bridge, an old pier, a gold mine. They're narrow and bumpy, so they pay off most with a speed boost.</p></div>
+    </div>
+    <h3>Items</h3>
+    <div class="itemsHelp" id="itemsHelp"></div>
+    <p class="hint">Drive through a <b>?</b> box to get an item, then press <kbd>E</kbd> (or Item). Racers at the back get better items.</p>
+    <h3>Controls</h3>
+    <table class="ctrlTable">
+      <thead><tr><th></th><th>Keyboard</th><th>Gamepad</th><th>Touch</th></tr></thead>
+      <tbody>
+        <tr><td>Steer</td><td>← → / A D</td><td>Left stick, D-pad</td><td>◀ ▶</td></tr>
+        <tr><td>Gas</td><td>↑ / W</td><td>A, RT</td><td>Automatic</td></tr>
+        <tr><td>Brake / reverse</td><td>↓ / S</td><td>B, LT</td><td>Brake</td></tr>
+        <tr><td>Drift, hop, trick</td><td>Space, Shift</td><td>RB, X</td><td>Drift</td></tr>
+        <tr><td>Use item</td><td>E, X, Ctrl</td><td>LB, Y</td><td>Item</td></tr>
+        <tr><td>Throw pie backwards</td><td>Hold ↓ + E</td><td>Hold B + LB</td><td>Hold Brake + Item</td></tr>
+        <tr><td>Pause</td><td>Esc, P</td><td>Start</td><td>❚❚</td></tr>
+      </tbody>
+    </table>
+    <button class="btn big primary wide" id="btnHelpDone">Got it!</button>
+  </div>
+</section>
+
+<div id="tooltip" role="tooltip"></div>
+<script>
+  // Vercel Web Analytics (cookieless page views), only on the hosted site
+  window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && window.self === window.top) {
+    const s = document.createElement('script'); s.defer = true; s.src = '/_vercel/insights/script.js'; document.head.appendChild(s);
+  }
+</script>
+<script src="vendor/peerjs.min.js"></script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
