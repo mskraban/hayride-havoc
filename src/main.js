@@ -55,7 +55,8 @@ function updateTouchUi() {
 
 function applySettings() {
   document.documentElement.style.setProperty('--ui', S.ui);
-  audio.setVolumes({ master: S.master, music: S.music, sfx: S.sfx });
+  audio.setVolumes({ master: S.muted ? 0 : S.master, music: S.music, sfx: S.sfx });
+  syncSound();
   $('fps').style.display = S.fps ? 'block' : 'none';
   updateTouchUi();
 }
@@ -221,7 +222,7 @@ function handleEvents(R) {
       case 'trickBoost': if (isP) { sfx.boost(); toast('Trick boost!'); } break;
       case 'cleanLand': if (isP) { sfx.pad(); toast('Nice landing!'); } break;
       case 'pad': if (isP) sfx.pad(); break;
-      case 'fall': if (isP) { sfx.fall(); toast({ farm: 'Splosh!', snow: 'Brrrr!', lava: 'Hot hot hot!', beach: 'Splash!', canyon: 'Aaaaaah!' }[trackById(R.trackId).theme]); } break;
+      case 'fall': if (isP) { sfx.fall(); toast({ farm: 'Splosh!', snow: 'Brrrr!', beach: 'Splash!', egypt: 'Glug glug!', swamp: 'Gator bait!', city: 'Man overboard!' }[trackById(R.trackId).theme] || 'Splash!'); } break;
       case 'respawn': if (isP) sfx.respawn(); break;
       case 'lap':
         if (isP) {
@@ -403,8 +404,32 @@ function resultsTable(res = results(G.R)) {
   if ($('resBody').innerHTML !== html) $('resBody').innerHTML = html;
 }
 
+// ---------- quick sound control (top right, on every screen) ----------
+function syncSound() {
+  const b = $('btnSnd'); if (!b) return;
+  const quiet = S.muted || S.master === 0;
+  b.textContent = quiet ? '🔇' : S.music + S.sfx < 0.6 ? '🔉' : '🔊';
+  b.setAttribute('aria-label', quiet ? 'Sound (muted)' : 'Sound');
+  $('btnMute').textContent = S.muted ? 'Unmute' : 'Mute all';
+  for (const [id, k] of [['qMusic', 'music'], ['qSfx', 'sfx'], ['setMusic', 'music'], ['setSfx', 'sfx'], ['setMaster', 'master']]) if (+$(id).value !== S[k]) $(id).value = S[k];
+}
+function toggleMute() { S.muted = !S.muted; applySettings(); storage.save(); }
+function bindSound() {
+  const pop = $('sndPop'), btn = $('btnSnd');
+  const show = v => { pop.classList.toggle('show', v); btn.setAttribute('aria-expanded', String(v)); };
+  btn.addEventListener('click', e => { e.stopPropagation(); show(!pop.classList.contains('show')); });
+  pop.addEventListener('click', e => e.stopPropagation());
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('#sndCtl')) show(false); });
+  const rng = (id, key) => $(id).addEventListener('input', e => { S[key] = +e.target.value; if (S[key] > 0) S.muted = false; applySettings(); storage.save(); });
+  rng('qMusic', 'music'); rng('qSfx', 'sfx');
+  $('btnMute').addEventListener('click', toggleMute);
+  addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat && !/INPUT|TEXTAREA/.test(e.target.tagName)) toggleMute(); });
+  syncSound();
+}
+
 // ---------- settings ----------
 function bindSettings() {
+  bindSound();
   const rng = (id, key) => { const el = $(id); el.value = S[key]; el.addEventListener('input', () => { S[key] = +el.value; applySettings(); storage.save(); }); };
   rng('setMaster', 'master'); rng('setMusic', 'music'); rng('setSfx', 'sfx');
   const chk = (id, key, after) => { const el = $(id); el.checked = !!S[key]; el.addEventListener('change', () => { S[key] = el.checked; applySettings(); storage.save(); after?.(); }); };

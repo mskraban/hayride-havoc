@@ -2,7 +2,7 @@
 
 **Barnyard kart racing in the browser. Pies fly. Cushions honk.**
 
-A fast 3D kart racer with real-time shadows, five themed tracks, drifting, jumps, shortcuts and silly power-ups. Race seven computer rivals, or up to seven friends online with a room code. Runs on desktop and phones, no install.
+A fast 3D kart racer with real-time shadows, six themed tracks, drifting, jumps, shortcuts and silly power-ups. Race seven computer rivals, or up to seven friends online with a room code. Runs on desktop and phones, no install.
 
 ### ▶ [Play it now: hayride-havoc.vercel.app](https://hayride-havoc.vercel.app)
 
@@ -12,13 +12,15 @@ A fast 3D kart racer with real-time shadows, five themed tracks, drifting, jumps
 
 | | |
 |---|---|
-| ![Turnip Valley](docs/screenshots/turnip-valley.jpg) **Turnip Valley**: farm roads, a hay ramp, a mud pond jump and a shortcut through the old barn. | ![Frostbite Peaks](docs/screenshots/frostbite-peaks.jpg) **Frostbite Peaks**: ice patches, snowmen, a giant crevasse jump and an ice cave shortcut. |
-| ![Magma Mayhem](docs/screenshots/magma-mayhem.jpg) **Magma Mayhem**: lava rivers, two lava jumps, a smoking volcano and a rope bridge shortcut. | ![Coconut Cove](docs/screenshots/coconut-cove.jpg) **Coconut Cove**: palms, beach huts, boats at sea, a lagoon jump and an old pier shortcut. |
-| ![Dusty Gulch](docs/screenshots/dusty-gulch.jpg) **Dusty Gulch**: a western main street, mesas and cacti, a canyon jump and a gold mine tunnel. | ![Online lobby](docs/screenshots/online-lobby.jpg) **Race online**: share a 5-letter room code, pick your racers, the host picks the track. |
+| ![Turnip Valley](docs/screenshots/turnip-valley.jpg) **Turnip Valley**: up and over Windmill Hill, through a tunnel, past a steam train and a tractor, and through the barn shortcut. | ![Frostbite Peaks](docs/screenshots/frostbite-peaks.jpg) **Frostbite Peaks**: a 30 m climb through pine forest under a ski lift and a gondola, snow sheds, a crevasse jump and an ice cave. |
+| ![Coconut Cove](docs/screenshots/coconut-cove.jpg) **Coconut Cove**: jungle S-bends, a cliff road over the sea, a rock arch, jet-skis and a seaplane, and the old pier shortcut. | ![Pharaoh's Folly](docs/screenshots/pharaohs-folly.jpg) **Pharaoh's Folly**: dune whoops, obelisks and pyramids, a camel caravan, two Nile canal jumps and a temple passage shortcut. |
+| ![Gatorbelly Bayou](docs/screenshots/gatorbelly-bayou.jpg) **Gatorbelly Bayou**: mossy cypress tunnels, an old water mill, a paddle steamer, gators in the water and a boardwalk shortcut. | ![Rush Hour Heights](docs/screenshots/rush-hour-heights.jpg) **Rush Hour Heights**: square city corners between skyscrapers, Hill Street, an elevated train, a drawbridge jump and a car park shortcut. |
+| ![Online lobby](docs/screenshots/online-lobby.jpg) **Race online**: share a 5-letter room code, pick your racers, the host picks the track. | |
 
 ## Features
 
 - **Eight racers:** Pip the Pig, Gruff the Goat, Moolah the Cow, Fleece the Sheep, Ribbit the Frog, Bandit the Raccoon, Prickles the Hedgehog and Digby the Mole, each with their own top speed, acceleration, handling and weight.
+- **Fast arcade racing:** hills that slow you on the way up and fling you on the way down, crests you can fly off, tight hairpins marked with arrow boards, and computer racers that don't wait for you.
 - **Driving with depth:** drift for three levels of mini-turbo (blue, orange, purple sparks), a rocket start on the countdown, tricks in the air for a landing boost, boost pads, and a fall-and-respawn if you miss a jump.
 - **Four power-ups** from the rainbow `?` boxes, with better ones for racers at the back:
   - **Cream Pie**: thrown forward, follows the road and homes in. Hold brake to lob it backwards.
@@ -71,8 +73,8 @@ Then open http://localhost:5178. Any static file server works; the page just nee
 
 Handy test links:
 
-- `?race=farm` (or `snow`, `lava`, `beach`, `canyon`) jumps straight into a race
-- `?race=lava&char=bandit` picks the racer too
+- `?race=farm` (or `snow`, `beach`, `egypt`, `swamp`, `city`) jumps straight into a race
+- `?race=city&char=bandit` picks the racer too
 - `?autopilot` lets the computer drive your kart
 - `?warp=12` fast-forwards the race 12 seconds, `?shot` turns off tips (both used for screenshots)
 

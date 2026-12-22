@@ -12,13 +12,14 @@ import { aiCommand, initAi } from './ai.js';
 
 export const DT = 1 / 60;
 export const G = 24;
-export const MAX_SPEED = 34;
-const ACCEL = 24;
-const TURN = 2.4;
+export const MAX_SPEED = 41;
+const ACCEL = 33;
+const TURN = 2.85;
+const SLOPE = 0.55; // how much hills slow you down going up and speed you up going down
 export const ITEMS = ['pie', 'cushion', 'pepper', 'shield'];
 export const NEUTRAL = Object.freeze({ steer: 0, throttle: 0, brake: 0, drift: false, item: false });
 // base: AI top speed vs. the player; lead: how much AI ahead of you ease off; skill: line, drifting, items
-const DIFF = { easy: { base: 0.92, lead: 0.08, skill: 0.6 }, normal: { base: 0.99, lead: 0.04, skill: 0.85 }, hard: { base: 1.04, lead: 0.01, skill: 1 } };
+const DIFF = { easy: { base: 0.97, lead: 0.06, skill: 0.7 }, normal: { base: 1.04, lead: 0.02, skill: 0.92 }, hard: { base: 1.09, lead: 0, skill: 1 } };
 
 export function createRace(opts) {
   const def = trackById(opts.trackId);
@@ -68,7 +69,7 @@ export function createRace(opts) {
       respawn: 0, respawnS: 0,
       prog: s, dist: s - T.L, lapMax: 0, lapStart: 0, lapTimes: [], bestLap: 0,
       finished: false, finishTime: 0, place: slot + 1,
-      offroad: false, wrongT: 0, gasAt: -1, rubber: 1, speed: 0,
+      offroad: false, wrongT: 0, gasAt: -1, rubber: 1, speed: 0, slope: 0,
     };
     if (k.ai) k.aiS = initAi(R, k, DIFF[R.difficulty].skill);
     R.karts.push(k);
@@ -169,7 +170,7 @@ function stepKart(R, T, k, c) {
   let maxS = MAX_SPEED * st.speed * (k.ai ? k.rubber : 1);
   if (q.path === T.shortcut) maxS *= T.shortcut.rough;
   if (k.offroad) maxS *= k.boost > 0 ? 0.85 : 0.58;
-  if (k.boost > 0) maxS *= 1 + 0.3 * k.boostPow;
+  if (k.boost > 0) maxS *= 1 + 0.34 * k.boostPow;
 
   const fx = Math.sin(k.yaw), fz = Math.cos(k.yaw);
   const rx = -fz, rz = fx; // right vector
@@ -178,12 +179,16 @@ function stepKart(R, T, k, c) {
   const ctrl = k.spin <= 0;
   k.steer += ((ctrl ? c.steer : 0) - k.steer) * Math.min(1, DT * 11);
 
+  // slope along the way the kart points: uphill > 0
+  const P0 = q.path, grade = (hillAt(P0, q.s + 1.5) - hillAt(P0, q.s - 1.5)) / 3 * (fx * q.tx + fz * q.tz);
+  k.slope = grade;
   if (k.grounded) {
+    vf -= G * SLOPE * grade * DT;
     if (ctrl) {
       const thr = k.stall > 0 ? 0 : c.throttle;
       if (thr > 0 && vf < maxS) vf += ACCEL * st.accel * thr * Math.max(0.22, 1 - vf / maxS) * DT;
       if (vf > maxS) vf -= (vf - maxS) * 1.6 * DT;
-      if (k.boost > 0 && vf < maxS) vf += 34 * DT;
+      if (k.boost > 0 && vf < maxS) vf += 46 * DT;
       if (c.brake > 0) {
         if (vf > 1) vf -= 30 * c.brake * DT;
         else vf = Math.max(-9, vf - 14 * c.brake * DT);
@@ -209,7 +214,7 @@ function stepKart(R, T, k, c) {
         k.charge += DT * (0.75 + 0.45 * Math.abs(c.steer));
         const lvl = k.charge > 3.2 ? 3 : k.charge > 2.0 ? 2 : k.charge > 1.0 ? 1 : 0;
         if (lvl > k.dlvl) { k.dlvl = lvl; ev(R, { t: 'driftLvl', k: k.idx, lvl }); }
-        const tight = 1.2 + 0.8 * (c.steer * k.drift);
+        const tight = 1.35 + 0.9 * (c.steer * k.drift);
         const dy = -k.drift * tight * st.handling * DT;
         k.yaw += dy;
         // carry most of the speed round with the kart so drifting keeps momentum

@@ -50,12 +50,30 @@ export function detailTex(kind, rx = 1, ry = 1) {
       else if (kind === 'asphalt') v = 0.74 + n(36) * 0.16 + n(4) * 0.08 + (r() - 0.5) * 0.22 + (r() < 0.015 ? 0.25 : 0);
       else if (kind === 'dirt') v = 0.74 + n(40) * 0.16 + n(8) * 0.1 + (r() - 0.5) * 0.12 + (r() < 0.01 ? -0.25 : 0);
       else if (kind === 'sand') v = 0.86 + n(30) * 0.08 + n(5) * 0.05 + (r() - 0.5) * 0.1;
+      else if (kind === 'paving') v = 0.8 + n(30) * 0.14 + n(5) * 0.08 + (r() - 0.5) * 0.1;
       else if (kind === 'snow') v = 0.9 + n(40) * 0.06 + n(6) * 0.04 + (r() - 0.5) * 0.04;
       else v = 0.7 + n(28) * 0.2 + n(5) * 0.1 + (r() - 0.5) * 0.1;
       const i = (y * N + x) * 4, b = Math.max(0, Math.min(255, v * 255));
       let rr = b, gg = b, bb = b;
       if (kind === 'grass') { rr *= 0.96; bb *= 0.9; }
-      if (kind === 'dirt') { gg *= 0.97; bb *= 0.92; }
+      if (kind === 'paving') {
+      // big stone slabs with dark joints and the odd crack
+      const rows = 4;
+      for (let y = 0; y < rows; y++) {
+        const off = (y % 2) * 0.5;
+        for (let x = -1; x < 3; x++) {
+          const x0 = ((x + off) / 2) * N, y0 = (y / rows) * N;
+          g.fillStyle = `rgba(${r() < 0.5 ? '255,240,210' : '60,40,20'},${0.05 + r() * 0.1})`;
+          g.fillRect(x0 + 2, y0 + 2, N / 2 - 4, N / rows - 4);
+        }
+      }
+      g.strokeStyle = 'rgba(70,46,22,0.8)'; g.lineWidth = 5;
+      for (let y = 0; y <= rows; y++) { g.beginPath(); g.moveTo(0, (y / rows) * N); g.lineTo(N, (y / rows) * N); g.stroke(); }
+      for (let y = 0; y < rows; y++) for (let x = 0; x <= 2; x++) { const xx = ((x + (y % 2) * 0.5) / 2) * N; g.beginPath(); g.moveTo(xx, (y / rows) * N); g.lineTo(xx, ((y + 1) / rows) * N); g.stroke(); }
+      g.strokeStyle = 'rgba(50,32,16,0.35)'; g.lineWidth = 1.2;
+      for (let i = 0; i < 26; i++) { let x = r() * N, y = r() * N; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (r() - 0.5) * 30; y += (r() - 0.5) * 30; g.lineTo(x, y); } g.stroke(); }
+    }
+    if (kind === 'dirt') { gg *= 0.97; bb *= 0.92; }
       d[i] = rr; d[i + 1] = gg; d[i + 2] = bb; d[i + 3] = 255;
     }
     g.putImageData(img, 0, 0);

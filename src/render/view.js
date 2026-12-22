@@ -8,9 +8,23 @@ import { buildWorld } from './world.js';
 import { buildKart, pieMesh, cushionMesh } from './models.js';
 import { FX } from './fx.js';
 
+// sky particles (snow, embers, dust): a band this wide, from this far to this far above the camera
+const AMB_W = 260, AMB_LO = 14, AMB_HI = 60;
+// a soft round dot, so the specks aren't hard squares
+let dotTex = null;
+function dotTexture() {
+  if (dotTex) return dotTex;
+  const c = document.createElement('canvas'); c.width = c.height = 32;
+  const g = c.getContext('2d'), r = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.45, 'rgba(255,255,255,.85)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 32, 32);
+  dotTex = new THREE.CanvasTexture(c); dotTex.colorSpace = THREE.SRGBColorSpace;
+  return dotTex;
+}
+
 const DRIFT_COL = ['#fff6d6', '#45c2ff', '#ff9a1f', '#d45cff'];
-const DUST = { farm: '#c9a46a', snow: '#ffffff', lava: '#6a5a5e', beach: '#e8d8aa', canyon: '#d09a64' };
-const FALL = { lava: ['#ff6a1a', '#ffd23f', '#3a2a30'], snow: ['#ffffff', '#bfe8ff'], farm: ['#6e4a28', '#a07040', '#5a8a3a'], beach: ['#ffffff', '#8fd8f0', '#1f8fba'], canyon: ['#a45a34', '#d09a64', '#5a3a22'] };
+const DUST = { farm: '#c9a46a', snow: '#ffffff', beach: '#e8d8aa', egypt: '#e0c08a', swamp: '#6a5a3a', city: '#a8aab0' };
+const FALL = { snow: ['#ffffff', '#bfe8ff'], farm: ['#6e4a28', '#a07040', '#5a8a3a'], beach: ['#ffffff', '#8fd8f0', '#1f8fba'], egypt: ['#ffffff', '#8fd8f0', '#2f9aa8'], swamp: ['#5a6a32', '#8a9a6a', '#3a4a22'], city: ['#ffffff', '#8fc0e0', '#2a5a7a'] };
 const lerp = (a, b, t) => a + (b - a) * t;
 const angLerp = (a, b, t) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * t; };
 
@@ -23,13 +37,13 @@ export class View {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
-    this.camera = new THREE.PerspectiveCamera(68, 1, 0.3, 2200);
+    this.camera = new THREE.PerspectiveCamera(62, 1, 0.3, 2200);
     this.scene = null;
     this.trackId = null;
     this.karts = [];
     this.time = 0;
     this.shake = 0;
-    this.cam = { yaw: 0, pos: new THREE.Vector3(), vy: 0, fov: 68, init: false };
+    this.cam = { yaw: 0, pos: new THREE.Vector3(), vy: 0, fov: 62, init: false };
     this.mode = 'menu';
     this.playerIdx = 0;
     this.pies = new Map();
@@ -97,17 +111,18 @@ export class View {
   }
 
   makeAmbient(theme, quality) {
-    if (quality === 'low' || theme === 'farm' || theme === 'beach') return null;
+    if (quality === 'low' || theme !== 'snow') return null;
     const n = quality === 'high' ? 1400 : 700;
     const g = new THREE.BufferGeometry();
     const p = new Float32Array(n * 3);
-    for (let i = 0; i < n * 3; i++) p[i] = (Math.random() - 0.5) * 120;
+    // a wide band high above the track, so the specks read as sky, not as clutter around the karts
+    for (let i = 0; i < n; i++) { p[i * 3] = (Math.random() - 0.5) * AMB_W; p[i * 3 + 1] = AMB_LO + Math.random() * (AMB_HI - AMB_LO); p[i * 3 + 2] = (Math.random() - 0.5) * AMB_W; }
     g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    const m = new THREE.PointsMaterial({ color: theme === 'snow' ? 0xffffff : theme === 'canyon' ? 0xe8c090 : 0xffa040, size: theme === 'snow' ? 0.35 : theme === 'canyon' ? 0.18 : 0.25, transparent: true, opacity: 0.9, depthWrite: false });
+    const m = new THREE.PointsMaterial({ color: theme === 'snow' ? 0xffffff : 0xe8c090, size: theme === 'snow' ? 0.8 : 0.45, map: dotTexture(), transparent: true, opacity: 0.9, depthWrite: false });
     const pts = new THREE.Points(g, m);
     pts.frustumCulled = false;
     this.scene.add(pts);
-    return { pts, theme, speed: theme === 'snow' ? -4 : theme === 'canyon' ? 0.4 : 2.5 };
+    return { pts, theme, speed: theme === 'snow' ? -4 : 0.4 };
   }
 
   setKarts(chars) {
@@ -229,7 +244,7 @@ export class View {
       if (v.trick > 0) v.trick = Math.max(0, v.trick - dt * 2.2);
       const leanT = -k.steer * Math.min(1, speed / 20) * 0.1 - k.drift * 0.1;
       v.lean = lerp(v.lean, leanT, 1 - Math.exp(-dt * 10));
-      v.pitch = lerp(v.pitch, k.grounded ? 0 : Math.max(-0.35, Math.min(0.35, -k.vy * 0.03)), 1 - Math.exp(-dt * 6));
+      v.pitch = lerp(v.pitch, k.grounded ? -Math.atan(k.slope || 0) : Math.max(-0.35, Math.min(0.35, -k.vy * 0.03)), 1 - Math.exp(-dt * 6));
       v.headV += (-v.head * 60 - v.headV * 5) * dt + (k.grounded ? 0 : 0) - v.sqV * dt * 2;
       v.head += v.headV * dt;
 
@@ -314,19 +329,37 @@ export class View {
     for (const mat of A.lava) mat.color.setHSL(0.05 + Math.sin(this.time * 2) * 0.012, 1, 0.55 + Math.sin(this.time * 3.1) * 0.06);
     for (const t of A.pads) t.offset.y = -this.time * 1.6;
     for (const s of A.spin) s.m.rotation[s.axis] += s.speed * dt;
+    for (const f of A.float) { f.m.position.set(f.x + Math.sin(this.time * 0.05 + f.ph) * f.drift, f.y + Math.sin(this.time * 0.4 + f.ph) * f.amp, f.z + Math.cos(this.time * 0.04 + f.ph) * f.drift); }
+    for (const mv of A.movers) {
+      const n = mv.n, base = mv.ph + this.time * mv.speed;
+      for (let j = 0; j < mv.objs.length; j++) {
+        let d = (base - j * mv.gap) % n; if (d < 0) d += n;
+        const i = Math.floor(d), t = d - i, i2 = (i + 1) % n, i3 = (i + 3) % n, o = mv.objs[j];
+        o.position.set(lerp(mv.x[i], mv.x[i2], t), lerp(mv.y[i], mv.y[i2], t), lerp(mv.z[i], mv.z[i2], t));
+        o.rotation.y = Math.atan2(mv.x[i3] - mv.x[i], mv.z[i3] - mv.z[i]);
+        if (mv.bank) o.rotation.z = mv.bank;
+      }
+    }
+    for (const c of A.cheer) c.m.position.y = c.y + Math.max(0, Math.sin(this.time * 7 + c.ph)) * 0.18;
     for (const b of A.bob) { b.m.position.y = b.y + Math.sin(this.time * 1.3 + b.ph) * 0.25; b.m.rotation.z = Math.sin(this.time * 1.1 + b.ph) * 0.06; }
-    for (const s of A.smoke) if (this.fx.chance(0.25)) this.fx.puffs.spawn(s.x + (Math.random() - 0.5) * 20, s.y, s.z + (Math.random() - 0.5) * 20, (Math.random() - 0.5) * 3, 6 + Math.random() * 4, (Math.random() - 0.5) * 3, 5, 14 + Math.random() * 10, Math.random() < 0.3 ? '#5a4a50' : '#3a3036', -0.4, 0.2);
+    for (const s of A.smoke) if (s.small) {
+      if (s.follow) { s.x = s.follow.position.x; s.y = s.follow.position.y + (s.up || 3); s.z = s.follow.position.z; }
+      if (this.fx.chance(s.follow ? 0.2 : 0.06)) this.fx.puffs.spawn(s.x, s.y, s.z, (Math.random() - 0.5) * 0.6, 2 + Math.random(), (Math.random() - 0.5) * 0.6, 4, 1.6 + Math.random() * 1.4, s.color || '#c8ccd4', -0.1, 0.25);
+    }
+    else if (this.fx.chance(0.25)) this.fx.puffs.spawn(s.x + (Math.random() - 0.5) * 20, s.y, s.z + (Math.random() - 0.5) * 20, (Math.random() - 0.5) * 3, 6 + Math.random() * 4, (Math.random() - 0.5) * 3, 5, 14 + Math.random() * 10, Math.random() < 0.3 ? '#5a4a50' : '#3a3036', -0.4, 0.2);
     this.fx.update(dt);
     this.updateCamera(R, dt, alpha);
     if (this.ambient) {
       const a = this.ambient, p = a.pts.geometry.attributes.position.array, c = this.camera.position;
+      // points live in world space: drift them, wrap the band around the camera sideways, keep it above the camera
+      const span = AMB_HI - AMB_LO;
       for (let i = 0; i < p.length; i += 3) {
         p[i + 1] += a.speed * dt; p[i] += Math.sin(this.time + i) * dt * 0.6;
-        if (p[i + 1] < -20) p[i + 1] += 60; if (p[i + 1] > 40) p[i + 1] -= 60;
+        p[i] -= Math.round((p[i] - c.x) / AMB_W) * AMB_W;
+        p[i + 2] -= Math.round((p[i + 2] - c.z) / AMB_W) * AMB_W;
+        p[i + 1] -= Math.floor((p[i + 1] - c.y - AMB_LO) / span) * span;
       }
       a.pts.geometry.attributes.position.needsUpdate = true;
-      a.pts.position.set(c.x - (c.x % 120), c.y - 10, c.z - (c.z % 120));
-      a.pts.position.set(c.x, c.y - 10, c.z);
     }
     if (this.sun && this.sun.castShadow) {
       const t = this.camTarget || this.camera.position;
@@ -360,11 +393,12 @@ export class View {
     const pos = v.m.root.position;
     const speed = Math.hypot(k.vx, k.vz);
     const aspect = cam.aspect;
-    let baseFov = 66;
-    if (aspect < 1.2) baseFov = Math.min(100, (2 * Math.atan(Math.tan((62 * Math.PI) / 360) / aspect) * 180) / Math.PI * 0.82 + 10);
-    let fovT = baseFov + Math.min(14, speed * 0.34) + (k.boost > 0 ? 9 : 0);
-    let yawT = k.yaw + v.driftVis * 0.55;
-    let dist = 7.4 + Math.min(2, speed * 0.04), height = 3.1;
+    // close and low behind the kart; speed only widens the view a little so the kart stays big on screen
+    let baseFov = 62;
+    if (aspect < 1.2) baseFov = Math.min(96, (2 * Math.atan(Math.tan((58 * Math.PI) / 360) / aspect) * 180) / Math.PI * 0.82 + 10);
+    let fovT = baseFov + Math.min(6, speed * 0.15) + (k.boost > 0 ? 5 : 0);
+    let yawT = k.yaw + v.driftVis * 0.45;
+    let dist = 5.6 + Math.min(0.6, speed * 0.015), height = 2.35;
     if (this.mode === 'menu') {
       yawT = k.yaw + Math.PI * 0.85 + Math.sin(this.time * 0.25) * 0.7;
       dist = aspect < 1 ? 9.5 : 7.5; height = aspect < 1 ? 3.4 : 2.6; fovT = baseFov - 8;
@@ -372,7 +406,7 @@ export class View {
       const t = Math.min(1, Math.max(0, (4.2 - R.countdown) / 2.6));
       const e = 1 - Math.pow(1 - t, 3);
       yawT = k.yaw + Math.PI * (1 - e);
-      dist = lerp(9, 7.4, e); height = lerp(2.2, 3.1, e);
+      dist = lerp(8, 5.6, e); height = lerp(2.0, 2.35, e);
     } else if (k.finished) {
       yawT = k.yaw + Math.PI * 0.75 + this.time * 0.25;
       dist = 9; height = 3.4;
@@ -381,7 +415,7 @@ export class View {
     C.yaw = angLerp(C.yaw, yawT, 1 - Math.exp(-dt * (this.mode === 'menu' || R.phase === 'countdown' ? 6 : 4.5)));
     const tx = pos.x - Math.sin(C.yaw) * dist, tz = pos.z - Math.cos(C.yaw) * dist;
     const ground = this.world.height(tx, tz);
-    const ty = Math.max(pos.y + height, ground + 1.6, (k.grounded ? 0 : 0));
+    const ty = Math.max(pos.y + height, ground + 1.4);
     if (C.snap) { C.pos.set(tx, ty, tz); C.snap = false; }
     C.pos.x = lerp(C.pos.x, tx, 1 - Math.exp(-dt * 14));
     C.pos.z = lerp(C.pos.z, tz, 1 - Math.exp(-dt * 14));
@@ -395,7 +429,7 @@ export class View {
     }
     this.shake = Math.max(0, this.shake - dt * 1.8);
     const look = this.camTarget || (this.camTarget = new THREE.Vector3());
-    look.set(pos.x + Math.sin(k.yaw) * 4, pos.y + 1.3, pos.z + Math.cos(k.yaw) * 4);
+    look.set(pos.x + Math.sin(k.yaw) * 5, pos.y + 1.15, pos.z + Math.cos(k.yaw) * 5);
     if (this.mode === 'menu') look.set(pos.x, pos.y + (aspect < 1 ? -1.6 : 1.1), pos.z);
     else if (R.phase === 'countdown') { const t = Math.min(1, Math.max(0, (4.2 - R.countdown) / 2.6)); look.set(pos.x + Math.sin(k.yaw) * 4 * t, pos.y + 1.3, pos.z + Math.cos(k.yaw) * 4 * t); }
     cam.lookAt(look);

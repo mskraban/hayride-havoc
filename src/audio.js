@@ -26,7 +26,7 @@ export function initAudio() {
 // Quieter music and silent engines while paused.
 export function duck(on) {
   if (!ctx) return;
-  musicBus.gain.value = settings.music * 0.5 * (on ? 0.3 : 1);
+  musicBus.gain.value = settings.music * 0.8 * (on ? 0.3 : 1);
   if (on && engine.on) for (const e of [engine.me.g, engine.other.g, engine.skid.g]) { e.gain.cancelScheduledValues(0); e.gain.value = 0; }
 }
 
@@ -34,7 +34,7 @@ export function setVolumes(s) { settings = { ...settings, ...s }; applyVolumes()
 function applyVolumes() {
   if (!ctx) return;
   master.gain.value = settings.master;
-  musicBus.gain.value = settings.music * 0.5;
+  musicBus.gain.value = settings.music * 0.8;
   sfxBus.gain.value = settings.sfx;
 }
 
@@ -122,71 +122,201 @@ export const sfx = {
   honk: () => { tone({ type: 'square', f: 392, d: 0.18, vol: 0.12, filter: 1500 }); tone({ type: 'square', f: 494, d: 0.18, vol: 0.1, filter: 1500 }); },
 };
 
-// ---------- engine hum for the player + nearest rival ----------
+// ---------- engines for the player + nearest rival ----------
+// A kart engine: a pulse-rich firing tone with a sub-octave thump, soft saturation and a little noise,
+// through a low-Q filter that opens with throttle. Pitch rises smoothly with speed: one gear, like a direct-drive kart.
+let engineWave = null, shaperCurve = null;
+function engineParts() {
+  if (engineWave) return;
+  const N = 28, re = new Float32Array(N), im = new Float32Array(N);
+  for (let n = 1; n < N; n++) im[n] = (n === 1 ? 0.7 : 1 / Math.pow(n, 0.5)) * (n % 2 ? 1 : 0.7);
+  engineWave = ctx.createPeriodicWave(re, im);
+  shaperCurve = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; shaperCurve[i] = Math.tanh(x * 2.2) / Math.tanh(2.2); }
+}
+function engineVoice(vol) {
+  const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), sub = ctx.createOscillator();
+  o1.setPeriodicWave(engineWave); o2.setPeriodicWave(engineWave); o2.detune.value = 14; sub.type = 'sine';
+  const pre = ctx.createGain(); pre.gain.value = 0.45;
+  const sh = ctx.createWaveShaper(); sh.curve = shaperCurve; sh.oversample = '2x';
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.7; lp.frequency.value = 400;
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 130; hp.Q.value = 0.6;
+  const subG = ctx.createGain(); subG.gain.value = 0.12;
+  const ns = ctx.createBufferSource(); ns.buffer = noiseBuf; ns.loop = true; ns.playbackRate.value = 0.9 + Math.random() * 0.2;
+  const nf = ctx.createBiquadFilter(); nf.type = 'bandpass'; nf.Q.value = 0.8; nf.frequency.value = 300;
+  const ng = ctx.createGain(); ng.gain.value = 0.08;
+  const g = ctx.createGain(); g.gain.value = 0;
+  o1.connect(pre); o2.connect(pre); pre.connect(sh); sh.connect(lp);
+  ns.connect(nf); nf.connect(ng); ng.connect(lp);
+  sub.connect(subG); subG.connect(lp);
+  lp.connect(hp); hp.connect(g); g.connect(sfxBus);
+  o1.start(); o2.start(); sub.start(); ns.start();
+  return { o1, o2, sub, ns, nf, ng, lp, g, vol, gear: 0, prev: 0, load: 0.5, shift: 0 };
+}
+// one gear: revs rise smoothly with speed, like a direct-drive kart
+function rpmOf(speed, boost) {
+  const v = Math.abs(speed);
+  if (v < 0.4) return { gear: 0, rpm: 0.16 };
+  return { gear: 0, rpm: Math.min(1.08, 0.18 + 0.82 * Math.pow(Math.min(1, v / 42), 0.85) + (boost ? 0.06 : 0)) };
+}
+function driveVoice(e, speed, boost, load, gainMul, t, dt) {
+  const { gear, rpm } = rpmOf(speed, boost);
+  if (gear > e.gear && Math.abs(speed) > 2) e.shift = t + 0.09;
+  e.gear = gear;
+  const shifting = t < e.shift;
+  const f = 48 + rpm * 170, wob = rpm < 0.2 ? Math.sin(t * 9) * 1.5 : 0;
+  e.o1.frequency.setTargetAtTime(f + wob, t, 0.035);
+  e.o2.frequency.setTargetAtTime(f + wob, t, 0.035);
+  e.sub.frequency.setTargetAtTime((f + wob) / 2, t, 0.035);
+  const L = shifting ? 0.15 : load;
+  e.lp.frequency.setTargetAtTime(400 + f * (6 + L * 9) + (boost ? 1200 : 0), t, 0.05);
+  e.nf.frequency.setTargetAtTime(f * 5, t, 0.05);
+  e.ng.gain.setTargetAtTime(0.06 + L * 0.1, t, 0.05);
+  e.g.gain.setTargetAtTime(e.vol * gainMul * (0.45 + rpm * 0.35 + L * 0.3) * (shifting ? 0.45 : 1), t, shifting ? 0.015 : 0.06);
+}
 export function engineStart() {
+  engine.wanted = true;
   if (!ctx || engine.on) return;
-  const mk = (vol) => {
-    const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
-    o1.type = 'sawtooth'; o2.type = 'square'; o2.detune.value = -1200 + 7;
-    fl.type = 'lowpass'; fl.frequency.value = 500; fl.Q.value = 3;
-    o1.connect(fl); o2.connect(fl); fl.connect(g); g.connect(sfxBus);
-    g.gain.value = 0;
-    o1.start(); o2.start();
-    return { o1, o2, fl, g, vol };
-  };
-  engine.me = mk(0.09);
-  engine.other = mk(0.05);
+  engineParts();
+  engine.me = engineVoice(0.24);
+  engine.other = engineVoice(0.12);
   const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
   const fl = ctx.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = 2500; fl.Q.value = 1.5;
   const g = ctx.createGain(); g.gain.value = 0;
   s.connect(fl); fl.connect(g); g.connect(sfxBus); s.start();
   engine.skid = { s, fl, g };
+  engine.last = now();
   engine.on = true;
 }
 export function engineStop() {
+  engine.wanted = false;
   if (!engine.on) return;
-  for (const e of [engine.me, engine.other]) { e.o1.stop(); e.o2.stop(); e.g.disconnect(); }
+  for (const e of [engine.me, engine.other]) { for (const n of [e.o1, e.o2, e.sub, e.ns]) n.stop(); e.g.disconnect(); }
   engine.skid.s.stop(); engine.skid.g.disconnect();
   engine.on = false;
 }
+export const _engine = engine; // for debugging in the console
+export const _dbg = () => ({ ctx, musicBus, music });
 export function engineUpdate(speed, boost, offroad, drift, dlvl, otherSpeed, otherDist) {
-  if (!engine.on) return;
-  const t = now();
-  const f = 55 + speed * 5.2 + (boost ? 40 : 0);
+  // audio may unlock after the race started (first key press): start the engine then
+  if (!engine.on) { if (ctx && ctx.state === 'running' && engine.wanted) engineStart(); if (!engine.on) return; }
+  const t = now(), dt = Math.max(0.001, Math.min(0.1, t - engine.last)); engine.last = t;
   const e = engine.me;
-  e.o1.frequency.setTargetAtTime(f, t, 0.05); e.o2.frequency.setTargetAtTime(f * 1.01, t, 0.05);
-  e.fl.frequency.setTargetAtTime(400 + speed * 40 + (boost ? 900 : 0), t, 0.08);
-  e.g.gain.setTargetAtTime(e.vol * (0.55 + Math.min(1, speed / 25) * 0.6), t, 0.08);
+  // throttle load from how fast the kart is gaining speed
+  const acc = (Math.abs(speed) - e.prev) / dt; e.prev = Math.abs(speed);
+  const want = boost ? 1 : Math.max(0.15, Math.min(1, 0.35 + acc / 22));
+  e.load += (want - e.load) * Math.min(1, dt * 6);
+  driveVoice(e, speed, boost, e.load, offroad ? 0.85 : 1, t, dt);
   const o = engine.other;
   const near = Math.max(0, 1 - otherDist / 30);
-  o.o1.frequency.setTargetAtTime(60 + otherSpeed * 5.5, t, 0.1); o.o2.frequency.setTargetAtTime((60 + otherSpeed * 5.5) * 1.5, t, 0.1);
-  o.fl.frequency.setTargetAtTime(500 + otherSpeed * 30, t, 0.1);
-  o.g.gain.setTargetAtTime(o.vol * near, t, 0.1);
+  driveVoice(o, otherSpeed, false, 0.6, near * near, t, dt);
   const sk = engine.skid;
-  sk.g.gain.setTargetAtTime(drift ? 0.06 + dlvl * 0.02 : offroad && speed > 5 ? 0.04 : 0, t, 0.05);
+  sk.g.gain.setTargetAtTime(drift ? 0.05 + dlvl * 0.015 : offroad && speed > 5 ? 0.035 : 0, t, 0.05);
   sk.fl.frequency.setTargetAtTime(drift ? 1800 + dlvl * 700 : 500, t, 0.1);
 }
 
-// ---------- music: a tiny step sequencer with a song per track ----------
-const SONGS = {
-  menu: { bpm: 118, root: 60, scale: [0, 2, 4, 7, 9], prog: [0, 5, 3, 4], lead: 'triangle', bass: 'square', swing: 0.08, seed: 3 },
-  farm: { bpm: 136, root: 62, scale: [0, 2, 4, 7, 9], prog: [0, 3, 4, 0, 5, 3, 4, 4], lead: 'square', bass: 'triangle', swing: 0.12, seed: 11 },
-  snow: { bpm: 128, root: 64, scale: [0, 2, 3, 5, 7, 10], prog: [0, 5, 3, 6, 0, 5, 6, 4], lead: 'triangle', bass: 'square', swing: 0, seed: 23 },
-  beach: { bpm: 124, root: 65, scale: [0, 2, 4, 5, 7, 9, 11], prog: [0, 4, 5, 3, 0, 4, 3, 4], lead: 'triangle', bass: 'square', swing: 0.18, seed: 57 },
-  canyon: { bpm: 140, root: 60, scale: [0, 3, 5, 6, 7, 10], prog: [0, 0, 3, 4, 0, 5, 4, 0], lead: 'square', bass: 'triangle', swing: 0.22, seed: 73 },
-  lava: { bpm: 150, root: 57, scale: [0, 1, 4, 5, 7, 8, 10], prog: [0, 0, 5, 4, 0, 0, 6, 4], lead: 'sawtooth', bass: 'sawtooth', swing: 0, seed: 41 },
-  results: { bpm: 104, root: 65, scale: [0, 2, 4, 7, 9], prog: [0, 4, 5, 3], lead: 'triangle', bass: 'triangle', swing: 0.1, seed: 5 },
+// ---------- music: old-school keygen / cracktro synth tunes, made live ----------
+// Each song: fast 1/32 arpeggios on a thin pulse wave, an octave-bouncing pulse bass, a soft saw pad,
+// 909-style drums and a pulse lead with vibrato through a dotted echo. Melodies are generated from a seed
+// and follow the chords. Song form: 4-bar intro, then A, B, A (12 bars) looping.
+const MIN = [0, 2, 3, 5, 7, 8, 10], MAJ = [0, 2, 4, 5, 7, 9, 11], PHR = [0, 1, 4, 5, 7, 8, 10];
+const C = {
+  i: [0, 3, 7], iv: [5, 8, 12], V: [7, 11, 14], VI: [8, 12, 15], III: [3, 7, 10], VII: [10, 14, 17],
+  I: [0, 4, 7], IV: [5, 9, 12], vi: [9, 12, 16], ii: [2, 5, 9], iii: [4, 7, 11], bII: [1, 5, 8],
 };
-const CHORD = { 0: [0, 4, 7], 3: [5, 9, 12], 4: [7, 11, 14], 5: [9, 12, 16], 6: [10, 14, 17] };
+const SONGS = {
+  menu: { bpm: 132, root: 57, scale: MIN, prog: [C.i, C.VI, C.III, C.VII], seed: 3 },
+  farm: { bpm: 140, root: 62, scale: MAJ, prog: [C.I, C.V, C.vi, C.IV], seed: 11 },
+  snow: { bpm: 136, root: 64, scale: MIN, prog: [C.i, C.iv, C.VII, C.III], seed: 23 },
+  beach: { bpm: 128, root: 65, scale: MAJ, prog: [C.I, C.vi, C.IV, C.V], seed: 57 },
+  egypt: { bpm: 144, root: 57, scale: PHR, prog: [C.I, C.bII, C.iv, C.I], seed: 41 },
+  swamp: { bpm: 126, root: 60, scale: MIN, prog: [C.i, C.VII, C.VI, C.V], seed: 73 },
+  city: { bpm: 150, root: 62, scale: MIN, prog: [C.VI, C.VII, C.i, C.i], seed: 91 },
+  results: { bpm: 120, root: 65, scale: MAJ, prog: [C.IV, C.V, C.iii, C.vi], seed: 5 },
+};
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 
-function makePattern(song) {
-  let s = song.seed;
-  const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-  const motif = [];
-  for (let i = 0; i < 16; i++) motif.push(r() < 0.62 ? Math.floor(r() * song.scale.length) + (r() < 0.25 ? song.scale.length : 0) : -1);
-  const motif2 = motif.map((n, i) => (i > 7 && r() < 0.5 ? (r() < 0.6 ? Math.floor(r() * song.scale.length) : -1) : n));
-  return { motif, motif2 };
+// 2-bar melodic phrases: notes are scale degrees with start step and length
+function phrase(r, lift, from = 0, base = null) {
+  const out = base ? base.filter(n => n.st < from) : [];
+  let st = from, deg = base && out.length ? out[out.length - 1].deg : 4 + lift;
+  while (st < 32) {
+    const len = [1, 2, 2, 2, 3, 4][Math.floor(r() * 6)];
+    if (r() < 0.14 && st % 4 !== 0) { st += 1; continue; }
+    deg += [-2, -1, -1, 0, 1, 1, 2, 3, -3][Math.floor(r() * 9)];
+    deg = Math.max(lift, Math.min(9 + lift, deg));
+    out.push({ st, len: Math.min(len, 32 - st), deg });
+    st += len;
+  }
+  return out;
+}
+function makeSong(song) {
+  let sd = song.seed;
+  const r = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+  const A = phrase(r, 0), A2 = phrase(r, 0, 24, A), B = phrase(r, 2), B2 = phrase(r, 2, 16, B);
+  const end = A2.filter(n => n.st < 28); end.push({ st: 28, len: 4, deg: 0 });
+  // bars 4..15: A A2 | B B2 | A end
+  return { parts: [A, A2, B, B2, A, end] };
+}
+
+let pulseWaves = null;
+function pulse(duty) {
+  if (!pulseWaves) pulseWaves = {};
+  if (pulseWaves[duty]) return pulseWaves[duty];
+  const N = 64, re = new Float32Array(N), im = new Float32Array(N);
+  for (let n = 1; n < N; n++) re[n] = (2 / (n * Math.PI)) * Math.sin(n * Math.PI * duty);
+  return (pulseWaves[duty] = ctx.createPeriodicWave(re, im, { disableNormalization: false }));
+}
+function ensureEcho() {
+  if (music.echo) return;
+  const inp = ctx.createGain(), dl = ctx.createDelay(1.5), fb = ctx.createGain(), lp = ctx.createBiquadFilter(), wet = ctx.createGain();
+  fb.gain.value = 0.38; lp.type = 'lowpass'; lp.frequency.value = 2600; wet.gain.value = 0.55;
+  inp.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(wet); wet.connect(musicBus);
+  music.echo = { inp, dl };
+}
+// one synth note at absolute time t
+function mnote({ wave = 'square', f, t, a = 0.004, d = 0.2, vol = 0.1, cut = null, cutEnd = null, q = 0.7, vib = 0, det = 0, send = 0, rel = 0.04 }) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  if (typeof wave === 'number') o.setPeriodicWave(pulse(wave)); else o.type = wave;
+  o.frequency.value = f; o.detune.value = det;
+  let node = o;
+  if (cut) {
+    const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.Q.value = q;
+    fl.frequency.setValueAtTime(cut, t);
+    if (cutEnd) fl.frequency.exponentialRampToValueAtTime(cutEnd, t + a + d);
+    o.connect(fl); node = fl;
+  }
+  if (vib) {
+    const lfo = ctx.createOscillator(), lg = ctx.createGain();
+    lfo.frequency.value = 5.6; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(vib, t + 0.18);
+    lfo.connect(lg); lg.connect(o.detune); lfo.start(t); lfo.stop(t + a + d + rel + 0.05);
+  }
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vol, t + a);
+  g.gain.setValueAtTime(vol, t + a + d * 0.6);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + a + d + rel);
+  node.connect(g); g.connect(musicBus);
+  if (send) { const sg = ctx.createGain(); sg.gain.value = send; g.connect(sg); sg.connect(music.echo.inp); }
+  o.start(t); o.stop(t + a + d + rel + 0.05);
+}
+function mnoise(t, { f = 1500, type = 'bandpass', q = 0.8, d = 0.1, vol = 0.2 }) {
+  const s = ctx.createBufferSource(); s.buffer = noiseBuf;
+  const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  s.connect(fl); fl.connect(g); g.connect(musicBus);
+  s.start(t, Math.random() * 1.5); s.stop(t + d + 0.02);
+}
+function kick(t) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+  g.gain.setValueAtTime(0.55, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+  o.connect(g); g.connect(musicBus); o.start(t); o.stop(t + 0.32);
+  mnoise(t, { f: 3000, d: 0.012, vol: 0.12 });
+}
+function snare(t, vol = 0.24) {
+  mnoise(t, { f: 1700, q: 0.6, d: 0.16, vol });
+  mnote({ wave: 'triangle', f: 190, t, d: 0.05, vol: vol * 0.6, rel: 0.05 });
 }
 
 export function playMusic(name) {
@@ -194,47 +324,67 @@ export function playMusic(name) {
   if (!ctx) return;
   if (music.playing === name) return;
   stopMusic();
+  ensureEcho();
   const song = SONGS[name] || SONGS.menu;
   music.playing = name;
   music.song = song;
-  music.pat = makePattern(song);
+  music.pat = makeSong(song);
   music.step = 0;
   music.next = now() + 0.1;
   music.tempo = 1;
+  music.echo.dl.delayTime.value = (60 / song.bpm) * 0.75;
   music.timer = setInterval(schedule, 25);
 }
 export function stopMusic() { if (music.timer) clearInterval(music.timer); music.timer = null; music.playing = null; }
 export function musicTempo(m) { music.tempo = m; }
 
+const BASS = [1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 1];
 function schedule() {
   if (!ctx || !music.song) return;
-  const song = music.song;
-  const stepDur = 60 / (song.bpm * music.tempo) / 4;
+  const song = music.song, R = song.root;
   while (music.next < now() + 0.15) {
-    const st = music.step, t = music.next;
-    const bar = Math.floor(st / 16), beat = st % 16;
-    const chordRoot = song.prog[bar % song.prog.length];
-    const ch = CHORD[chordRoot] || CHORD[0];
-    const off = t - now();
-    const swing = beat % 2 ? song.swing * stepDur : 0;
-    // drums
-    if (beat % 4 === 0) { tone({ type: 'sine', f: 150, f2: 40, t: off, d: 0.18, vol: 0.5, bus: musicBus }); }
-    if (beat === 4 || beat === 12) noise({ type: 'bandpass', f: 1800, t: off, d: 0.12, vol: 0.3, q: 0.8, bus: musicBus });
-    if (beat % 2 === 0 || music.playing === 'lava') noise({ type: 'highpass', f: 7000, t: off + swing, d: 0.03, vol: 0.12, bus: musicBus });
-    // bass
-    if (beat % 4 === 0 || beat % 4 === 3 && beat > 8) {
-      const n = song.root - 24 + ch[0] + (beat % 8 === 6 ? 7 : 0);
-      tone({ type: song.bass, f: mtof(n), t: off, d: stepDur * 1.6, vol: 0.22, filter: 700, bus: musicBus });
+    const stepDur = 60 / (song.bpm * music.tempo) / 4;
+    const t = music.next, gst = music.step;
+    const gbar = Math.floor(gst / 16), beat = gst % 16;
+    const bar = gbar < 16 ? gbar : 4 + ((gbar - 16) % 12);
+    const intro = gbar < 4;
+    const ch = song.prog[bar % song.prog.length];
+    // pad: soft detuned saws holding the chord
+    if (beat === 0) for (const c of ch) for (const dt of [-8, 8]) mnote({ wave: 'sawtooth', f: mtof(R - 12 + c), t, a: 0.25, d: stepDur * 14, vol: 0.026, cut: 1400, det: dt, rel: 0.3 });
+    // arpeggio: two notes per step, up through the chord and the octave
+    const arp = [ch[0], ch[1], ch[2], ch[0] + 12];
+    for (let k = 0; k < 2; k++) {
+      const n = R + arp[(beat * 2 + k) % 4];
+      mnote({ wave: 0.125, f: mtof(n), t: t + k * stepDur / 2, d: stepDur * 0.35, vol: intro && gbar < 2 ? 0.04 : 0.05, cut: intro ? 900 + gbar * 600 + beat * 40 : 3200, send: 0.35, rel: 0.03 });
     }
-    // chord stabs
-    if (beat === 2 || beat === 10) ch.forEach(c => tone({ type: 'triangle', f: mtof(song.root - 12 + c), t: off + swing, d: stepDur * 1.2, vol: 0.05, bus: musicBus }));
-    // lead
-    const motif = bar % 2 ? music.pat.motif2 : music.pat.motif;
-    const deg = motif[beat];
-    if (deg >= 0 && bar % 8 !== 7) {
-      const sc = song.scale, oct = Math.floor(deg / sc.length);
-      const n = song.root + sc[deg % sc.length] + oct * 12 + (chordRoot >= 5 ? -3 : chordRoot === 4 ? 2 : 0);
-      tone({ type: song.lead, f: mtof(n), t: off + swing, d: stepDur * 0.9, vol: 0.075, filter: song.lead === 'sawtooth' ? 2200 : 4000, bus: musicBus });
+    // bass: octave bounce
+    if (gbar >= 2 && BASS[beat]) {
+      const n = R - 24 + ch[0] + (beat % 2 ? 12 : 0);
+      mnote({ wave: 0.25, f: mtof(n), t, d: stepDur * 0.7, vol: 0.16, cut: 1800, cutEnd: 280, q: 2, rel: 0.03 });
+    }
+    // drums
+    if (gbar >= 2) {
+      if (beat % 4 === 0) kick(t);
+      if (!intro && (beat === 4 || beat === 12)) snare(t);
+      if (bar === 15 && beat >= 12) snare(t, 0.12 + (beat - 12) * 0.04);
+      if (beat % 4 === 2) mnoise(t, { type: 'highpass', f: 7000, d: 0.09, vol: 0.07 });
+      else mnoise(t, { type: 'highpass', f: 9000, d: 0.025, vol: 0.035 });
+    }
+    // lead melody with vibrato and echo
+    if (!intro) {
+      const part = music.pat.parts[Math.floor((bar - 4) / 2)], st = ((bar - 4) % 2) * 16 + beat;
+      for (const nt of part) if (nt.st === st) {
+        const sc = song.scale, o = Math.floor(nt.deg / sc.length);
+        let m = R + 12 + sc[((nt.deg % sc.length) + sc.length) % sc.length] + o * 12;
+        if (st % 4 === 0) { // land on a chord tone on the beat
+          let best = m, bd = 99;
+          for (const c of ch) for (const oc of [-12, 0, 12, 24]) { const cm = R + c + oc; if (Math.abs(cm - m) < bd) { bd = Math.abs(cm - m); best = cm; } }
+          if (bd <= 2) m = best;
+        }
+        const d = nt.len * stepDur * 0.92;
+        mnote({ wave: 0.5, f: mtof(m), t, a: 0.006, d, vol: 0.085, cut: 3600, vib: nt.len >= 3 ? 22 : 0, send: 0.45, rel: 0.06 });
+        mnote({ wave: 'sawtooth', f: mtof(m), t, a: 0.006, d, vol: 0.035, cut: 2800, det: 9, vib: nt.len >= 3 ? 22 : 0, rel: 0.06 });
+      }
     }
     music.step++;
     music.next += stepDur;

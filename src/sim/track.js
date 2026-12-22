@@ -1,5 +1,5 @@
 // Turns a track layout into something the simulation can query quickly.
-import { buildPath, project, pointAt, hillAt, ctrlToS, wrapS } from './path.js';
+import { buildPath, project, pointAt, hillAt, bumpsAt, ctrlToS, wrapS } from './path.js';
 
 export const SHOULDER_MAIN = 6;
 export const SHOULDER_SHORT = 2.4;
@@ -20,6 +20,7 @@ function buildTrack(def) {
   main.shoulder = SHOULDER_MAIN;
   const L = main.L;
   main.hills = (def.hills || []).map(h => ({ c: ctrlToS(main, h.at), r: h.len / 2, h: h.h }));
+  main.hy = bake(main, s => bumpsAt(main, s));
   const T = { def, id: def.id, main, L, ramps: [], pits: [], boosts: [], boxes: [], ice: [], shortcut: null };
 
   for (const r of def.ramps || []) {
@@ -48,6 +49,11 @@ function buildTrack(def) {
     P.rough = sc.rough || 1;
     P.icy = !!sc.icy;
     P.def = sc;
+    // the shortcut runs from the main road's height at the fork to its height at the merge,
+    // plus its own bumps ("at" is a 0..1 fraction of the shortcut)
+    P.hills = (sc.hills || []).map(h => ({ c: h.at * P.L, r: h.len / 2, h: h.h }));
+    const hA = hillAt(main, fromS), hB = hillAt(main, toS);
+    P.hy = bake(P, s => { const t = s / P.L, e = t * t * (3 - 2 * t); return hA + (hB - hA) * e + bumpsAt(P, s) * Math.sin(Math.PI * t) ** 0.5; });
     T.shortcut = P;
     for (const r of sc.ramps || []) {
       const end = r.at * P.L;
@@ -68,6 +74,12 @@ function buildTrack(def) {
   main.ideal = idealLine(main);
   if (T.shortcut) T.shortcut.ideal = new Float64Array(T.shortcut.n);
   return T;
+}
+
+function bake(P, fn) {
+  const hy = new Float64Array(P.n);
+  for (let i = 0; i < P.n; i++) hy[i] = fn(i * P.ds);
+  return hy;
 }
 
 // A racing line: hug the inside of corners a little, smoothed so it starts early.

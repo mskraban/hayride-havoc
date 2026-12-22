@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Hayride Havoc</title>
-<meta name="claude:search" content="Hayride Havoc is a 3D cartoon kart racing game in the browser. Pick a farm-animal racer, then race seven computer rivals over five tracks with jumps, drifts, shortcuts and silly power-ups like cream pies and whoopee cushions. Online races with friends by room code, plus lit, textured 3D graphics with shadows and keyboard, gamepad and touch controls.">
+<meta name="claude:search" content="Hayride Havoc is a 3D cartoon kart racing game in the browser. Pick a farm-animal racer, then race seven computer rivals over six tracks with jumps, drifts, shortcuts and silly power-ups like cream pies and whoopee cushions. Online races with friends by room code, plus lit, textured 3D graphics with shadows and keyboard, gamepad and touch controls.">
 <meta name="theme-color" content="#2f95ff">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -187,9 +187,9 @@
     <div class="helpGrid">
       <div class="helpCard"><h3>Drive</h3><p>Hold <kbd>↑</kbd>/<kbd>W</kbd> to go, <kbd>↓</kbd>/<kbd>S</kbd> to brake or reverse, steer with <kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd>. On a phone the kart drives itself; you steer with ◀ ▶.</p><p class="hint">At the start you can hold gas any time. Press it while “1” is showing for a rocket start.</p></div>
       <div class="helpCard"><h3>Drift for turbo</h3><p>Hold <kbd>Space</kbd> (or Drift) while turning. Sparks change colour the longer you drift: <b class="c1">blue</b>, <b class="c2">orange</b>, <b class="c3">purple</b>. Let go for a turbo boost.</p></div>
-      <div class="helpCard"><h3>Jumps</h3><p>Hit ramps fast. Tap <kbd>Space</kbd> in the air for a trick, and land it for a boost. A clean, straight landing gives a small boost too. Miss the jump and you'll land in the mud, a crevasse, lava, the sea or the canyon.</p></div>
+      <div class="helpCard"><h3>Jumps</h3><p>Hit ramps fast. Tap <kbd>Space</kbd> in the air for a trick, and land it for a boost. A clean, straight landing gives a small boost too. Miss the jump and you'll land in the mud, a crevasse, the sea, a canal or a gator swamp.</p></div>
       <div class="helpCard"><h3>Race online</h3><p>One player presses <b>Create room</b> and sends the 5-letter code. Friends press <b>Race online</b>, type the code and join. Up to 8 players; the host picks the track and starts.</p></div>
-      <div class="helpCard"><h3>Shortcuts</h3><p>Every track hides one: through the barn, an ice cave, a rope bridge, an old pier, a gold mine. They're narrow and bumpy, so they pay off most with a speed boost.</p></div>
+      <div class="helpCard"><h3>Shortcuts</h3><p>Every track hides one: through the barn, an ice cave, an old pier, a temple passage, a boardwalk, a car park. Each skips a big loop of the track. They're narrow and bumpy, so they pay off most with a speed boost.</p></div>
     </div>
     <h3>Items</h3>
     <div class="itemsHelp" id="itemsHelp"></div>
@@ -211,6 +211,14 @@
   </div>
 </section>
 
+<div class="sndCtl" id="sndCtl">
+  <button class="btn icon" id="btnSnd" data-tip="Sound: music and effects volume (M mutes)" aria-label="Sound" aria-expanded="false"></button>
+  <div class="sndPop" id="sndPop">
+    <label class="field"><span>Music</span><input type="range" id="qMusic" min="0" max="1" step="0.05" aria-label="Music volume"></label>
+    <label class="field"><span>Effects</span><input type="range" id="qSfx" min="0" max="1" step="0.05" aria-label="Sound effects volume"></label>
+    <button class="btn wide" id="btnMute">Mute all</button>
+  </div>
+</div>
 <div id="tooltip" role="tooltip"></div>
 <script>
   // Vercel Web Analytics (cookieless page views), only on the hosted site

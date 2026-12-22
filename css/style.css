@@ -81,7 +81,7 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0 .35em; margin: 0 .1em;
 .trackCard.sel { outline: .3rem solid var(--yellow); outline-offset: -.15rem; }
 .trackCard.farm { background: linear-gradient(160deg, #5fc23f, #2f95ff); }
 .trackCard.snow { background: linear-gradient(160deg, #9fd0ff, #4a6fd8); }
-.trackCard.lava { background: linear-gradient(160deg, #ff8a3c, #5a1840); }
+.trackCard.egypt { background: linear-gradient(160deg, #f2c27a, #3d7fd6); }
 .optRow { display: flex; flex-wrap: wrap; gap: .6rem 1.2rem; margin: .6rem 0; }
 .seg { display: inline-flex; align-items: center; gap: .25rem; flex-wrap: wrap; }
 .segLabel { margin-right: .3rem; }
@@ -107,6 +107,13 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0 .35em; margin: 0 .1em;
 .itemIcon svg { width: 100%; height: 100%; display: block; }
 @keyframes roll { 50% { transform: translateY(-.25rem) scale(.9); } }
 @keyframes pulse { 50% { transform: scale(1.06); } }
+.sndCtl { position: fixed; z-index: 40; top: max(.6rem, env(safe-area-inset-top)); right: max(.7rem, env(safe-area-inset-right)); display: flex; flex-direction: column; align-items: flex-end; gap: .4rem; }
+body.racing .sndCtl { top: calc(max(.6rem, env(safe-area-inset-top)) + 3.5rem); }
+#btnSnd { font-size: 1.35rem; opacity: .85; }
+#btnSnd:hover { opacity: 1; }
+.sndPop { display: none; width: 15rem; padding: .7rem .8rem; background: var(--panel, rgba(17,21,29,.92)); border: 1px solid var(--line, rgba(255,255,255,.13)); border-radius: .5rem; color: var(--txt, #fff); box-shadow: 0 .4rem 1.2rem rgba(0,0,0,.45); }
+.sndPop.show { display: grid; gap: .4rem; }
+.sndPop .field input[type=range] { min-width: 6rem; }
 .pauseBtn { position: absolute; top: max(.6rem, env(safe-area-inset-top)); right: max(.7rem, env(safe-area-inset-right)); }
 .minimap { position: absolute; left: max(.6rem, env(safe-area-inset-left)); bottom: max(.6rem, env(safe-area-inset-bottom)); width: 9.5rem; height: 9.5rem; }
 .speedo { position: absolute; right: max(1rem, env(safe-area-inset-right)); bottom: max(.8rem, env(safe-area-inset-bottom)); color: #fff; text-align: right; text-shadow: 0 2px 0 var(--ink), 0 0 5px var(--ink); }
@@ -255,9 +262,10 @@ kbd { background: #2a313d; color: #fff; border: 1px solid rgba(255,255,255,.25);
 .trackCard.sel { outline: 3px solid var(--accent); }
 .trackCard.farm { background: linear-gradient(160deg, #6f8f3e, #2d4f7a); }
 .trackCard.snow { background: linear-gradient(160deg, #8ea8c8, #34476e); }
-.trackCard.lava { background: linear-gradient(160deg, #a8502a, #3a1424); }
+.trackCard.egypt { background: linear-gradient(160deg, #c8964e, #2d5a8a); }
+.trackCard.swamp { background: linear-gradient(160deg, #6a7a3a, #2a3a22); }
+.trackCard.city { background: linear-gradient(160deg, #8a96a8, #2f3f5a); }
 .trackCard.beach { background: linear-gradient(160deg, #3aa8c8, #c8a860); }
-.trackCard.canyon { background: linear-gradient(160deg, #c86a34, #5a2a18); }
 .seg button { font: 700 1rem "Titillium Web", sans-serif; color: var(--txt); background: #222935; border: 1px solid var(--line); border-radius: .35rem; box-shadow: none; }
 .seg button.on { background: linear-gradient(180deg, #ffd34a, #ff9500); color: #1a0f00; border-color: #ffcf5a; }
 

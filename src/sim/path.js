@@ -135,8 +135,23 @@ export function project(P, x, z, out = {}) {
   return out;
 }
 
-// Smooth hill bumps along a path.
+// Road height at distance s. Paths with a baked height profile (P.hy) read it;
+// otherwise the hill bumps are summed.
 export function hillAt(P, s) {
+  const hy = P.hy;
+  if (hy) {
+    s = wrapS(P, s);
+    const f = s / P.ds;
+    let i = Math.floor(f), j = i + 1;
+    const t = f - i;
+    if (P.closed) { i %= P.n; j %= P.n; } else { if (i >= P.n - 1) return hy[P.n - 1]; }
+    return hy[i] + (hy[j] - hy[i]) * t;
+  }
+  return bumpsAt(P, s);
+}
+
+// Smooth hill bumps (h < 0 makes a valley).
+export function bumpsAt(P, s) {
   let h = 0;
   for (const hl of P.hills) {
     let d = s - hl.c;

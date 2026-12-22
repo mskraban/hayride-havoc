@@ -1,7 +1,7 @@
 // Settings and progress live in localStorage (if the browser allows it).
 const KEY = 'hayride-havoc.v1';
 export const DEFAULT_SETTINGS = {
-  master: 0.8, music: 0.5, sfx: 0.85, ui: 1, quality: 'auto', touch: 'auto', autoGas: true, shake: true, tips: true, fps: false,
+  master: 0.8, music: 0.65, sfx: 0.85, muted: false, ui: 1, quality: 'auto', touch: 'auto', autoGas: true, shake: true, tips: true, fps: false,
   difficulty: 'normal', laps: 3,
 };
 let data = { settings: { ...DEFAULT_SETTINGS }, best: {}, lastChar: 'pip', lastTrack: 'farm', races: 0, wins: 0, tutorialDone: false };
