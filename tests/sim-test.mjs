@@ -2,7 +2,8 @@
 // Run: node tests/sim-test.mjs
 import { createRace, step, snapshot, restore, results } from '../src/sim/race.js';
 import { TRACKS } from '../src/sim/tracks.js';
-import { getTrack } from '../src/sim/track.js';
+import { getTrack, FLAT_BEFORE, FLAT_AFTER } from '../src/sim/track.js';
+import { hillAt } from '../src/sim/path.js';
 import { initAi } from '../src/sim/ai.js';
 
 let failed = 0;
@@ -20,6 +21,17 @@ for (const def of TRACKS) {
     if (d < minGap) minGap = d;
   }
   console.log(`  closest approach of the road to itself: ${minGap.toFixed(1)} m`);
+  // start/finish on flat ground: no hills, ramps or pits from FLAT_BEFORE m before the line to FLAT_AFTER m after it
+  let flatErr = 0;
+  for (let s = -FLAT_BEFORE; s <= FLAT_AFTER; s += 1) flatErr = Math.max(flatErr, Math.abs(hillAt(M, (s + T.L) % T.L)));
+  const inFlat = s => s < FLAT_AFTER || s > T.L - FLAT_BEFORE;
+  const blocked = T.ramps.filter(r => r.path === M && (inFlat(r.s0) || inFlat(r.s1))).length;
+  if (flatErr > 0.01 || blocked) fail(`start/finish not flat (height ${flatErr.toFixed(2)} m, ${blocked} ramps)`);
+  // gentle hills
+  let grade = 0;
+  for (let i = 0; i < M.n; i++) grade = Math.max(grade, Math.abs(M.hy[(i + 1) % M.n] - M.hy[i]) / M.ds);
+  console.log(`  steepest slope ${(grade * 100).toFixed(0)}%`);
+  if (grade > 0.2) fail('a hill is steeper than 20%');
   if (minGap < 34) fail('road too close to itself');
   if (T.shortcut) {
     const S = T.shortcut; let g = Infinity;
@@ -82,7 +94,7 @@ for (const def of TRACKS) {
   console.log('\nScripted player:');
   console.log('  rocket start:', seen.has('startBoost') ? 'yes' : 'NO');
   if (!seen.has('startBoost')) fail('rocket start did not trigger');
-  run(120, { steer: 0, throttle: 1, brake: 0, drift: false, item: false });
+  run(180, { steer: 0, throttle: 1, brake: 0, drift: false, item: false }); // past the first jump
   const TT = getTrack(TRACKS[0]), oldSh = TT.main.shoulder;
   TT.main.shoulder = 400; // no walls for these checks
   for (const o of R.karts) if (o !== me) { o.x += 900; o.z += 900; }

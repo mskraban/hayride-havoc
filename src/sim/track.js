@@ -10,17 +10,37 @@ export function getTrack(def) {
   return cache.get(def.id);
 }
 
-// Layouts are drawn a bit big; this shrinks them so a lap takes about 35-40 seconds.
-export const LAYOUT_SCALE = 0.8;
+// Layouts are drawn in rough units; this scales them so a lap takes about 27-30 seconds.
+export const LAYOUT_SCALE = 0.92;
 const scalePts = pts => pts.map(([x, z, w]) => [x * LAYOUT_SCALE, z * LAYOUT_SCALE, w]);
+// Round off the layout a little: each pass pulls every control point towards the middle of its neighbours,
+// which opens up tight corners without moving features (they are placed by control index).
+function relax(pts, passes) {
+  for (let k = 0; k < passes; k++) {
+    const n = pts.length;
+    pts = pts.map((p, i) => { const a = pts[(i - 1 + n) % n], b = pts[(i + 1) % n]; return [p[0] + 0.3 * ((a[0] + b[0]) / 2 - p[0]), p[1] + 0.3 * ((a[1] + b[1]) / 2 - p[1]), p[2]]; });
+  }
+  return pts;
+}
+// Gentle hills: no single bump is steeper than 9%, so even two overlapping ones stay under about 18%.
+const HILL_GRADE = 0.09;
+const hill = (c, len, h) => ({ c, r: len / 2, h: Math.sign(h) * Math.min(Math.abs(h), HILL_GRADE * len / Math.PI) });
+// The start/finish straight is always flat: hills fade out from 80 m before the line to 50 m after it.
+export const FLAT_BEFORE = 80, FLAT_AFTER = 50;
+function startFlat(s, L) {
+  const d = s <= L / 2 ? s - FLAT_AFTER : L - s - FLAT_BEFORE;
+  if (d <= 0) return 0;
+  const t = Math.min(1, d / 40);
+  return t * t * (3 - 2 * t);
+}
 
 function buildTrack(def) {
-  const main = buildPath(scalePts(def.points), true, 2);
+  const main = buildPath(relax(scalePts(def.points), def.relax ?? 2), true, 2);
   main.name = 'main';
   main.shoulder = SHOULDER_MAIN;
   const L = main.L;
-  main.hills = (def.hills || []).map(h => ({ c: ctrlToS(main, h.at), r: h.len / 2, h: h.h }));
-  main.hy = bake(main, s => bumpsAt(main, s));
+  main.hills = (def.hills || []).map(h => hill(ctrlToS(main, h.at), h.len, h.h));
+  main.hy = bake(main, s => bumpsAt(main, s) * startFlat(s, L));
   const T = { def, id: def.id, main, L, ramps: [], pits: [], boosts: [], boxes: [], ice: [], shortcut: null };
 
   for (const r of def.ramps || []) {
@@ -39,7 +59,9 @@ function buildTrack(def) {
     const a = pointAt(main, fromS);
     const b = pointAt(main, toS);
     // the ends start as wide as the main road so the fork has no corner to snag on
-    const pts = [[a.x, a.z, a.w], ...scalePts(sc.points), [b.x, b.z, b.w]];
+    // and run straight along the main road for a few metres first, so turning in is a gentle lane change
+    const LEAD = 16;
+    const pts = [[a.x, a.z, a.w], [a.x + a.tx * LEAD, a.z + a.tz * LEAD, (a.w + sc.w) / 2], ...scalePts(sc.points), [b.x - b.tx * LEAD, b.z - b.tz * LEAD, (b.w + sc.w) / 2], [b.x, b.z, b.w]];
     const P = buildPath(pts, false, 2);
     P.name = 'short';
     P.shoulder = SHOULDER_SHORT;
@@ -51,9 +73,9 @@ function buildTrack(def) {
     P.def = sc;
     // the shortcut runs from the main road's height at the fork to its height at the merge,
     // plus its own bumps ("at" is a 0..1 fraction of the shortcut)
-    P.hills = (sc.hills || []).map(h => ({ c: h.at * P.L, r: h.len / 2, h: h.h }));
+    P.hills = (sc.hills || []).map(h => hill(h.at * P.L, h.len, h.h));
     const hA = hillAt(main, fromS), hB = hillAt(main, toS);
-    P.hy = bake(P, s => { const t = s / P.L, e = t * t * (3 - 2 * t); return hA + (hB - hA) * e + bumpsAt(P, s) * Math.sin(Math.PI * t) ** 0.5; });
+    P.hy = bake(P, s => { const t = Math.min(1, Math.max(0, s / P.L)), e = t * t * (3 - 2 * t); return hA + (hB - hA) * e + bumpsAt(P, s) * Math.max(0, Math.sin(Math.PI * t)) ** 0.5; });
     T.shortcut = P;
     for (const r of sc.ramps || []) {
       const end = r.at * P.L;
