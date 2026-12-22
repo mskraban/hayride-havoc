@@ -465,7 +465,6 @@ function bindButtons() {
   $('joinCode').addEventListener('input', e => { e.target.value = cleanCode(e.target.value); });
   $('joinCode').addEventListener('keydown', e => { if (e.code === 'Enter') { e.stopPropagation(); guestJoin(e.target.value); } });
   bindSeg('segOnLaps', v => { if (G.net?.role === 'host') { G.net.laps = +v; hostLobby(); } });
-  bindSeg('segOnAi', v => { if (G.net?.role === 'host') { G.net.ai = v; hostLobby(); } });
   bindSeg('segOnDiff', v => { if (G.net?.role === 'host') { G.net.difficulty = v; hostLobby(); } });
   on('btnSettingsDone', () => closeModal('settings'));
   on('btnHelpDone', () => closeModal('help'));
@@ -592,11 +591,18 @@ function renderLobby(L) {
   $('onChoose').hidden = true; $('onLobby').hidden = false;
   $('roomCode').textContent = L.code;
   $('playerCount').textContent = `(${L.players.length}/${MAX_PLAYERS})`;
+  const bots = Math.min(L.ai, MAX_PLAYERS - L.players.length);
+  const open = MAX_PLAYERS - L.players.length - bots;
   $('playerList').innerHTML = L.players.map(p => {
     const c = charById(p.char);
     const mine = p.id === n.myId;
     return `<li class="${mine ? 'me' : ''}"><span class="dot" style="background:${c.kart}"></span><b>${p.name}</b> ${c.name}<small>${p.id === 'host' ? 'host' : ''}${mine ? (p.id === 'host' ? ' · you' : 'you') : ''}</small></li>`;
-  }).join('');
+  }).join('')
+    + `<li class="bot"><span class="dot"></span>Bot</li>`.repeat(bots)
+    + `<li class="open"><span class="dot"></span>Waiting for a player…</li>`.repeat(open);
+  const maxBots = MAX_PLAYERS - L.players.length;
+  $('segOnAiBtns').innerHTML = Array.from({ length: MAX_PLAYERS }, (_, i) => `<button data-v="${i}" ${host && i <= maxBots ? '' : 'disabled'}>${i}</button>`).join('');
+  $('segOnAiBtns').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { if (!host) return; sfx.click(); n.ai = +b.dataset.v; hostLobby(); }));
   const taken = new Set(L.players.filter(p => p.id !== n.myId).map(p => p.char));
   $('onChars').innerHTML = CHARACTERS.map(c => `
     <button class="card ${c.id === G.char ? 'sel' : ''} ${taken.has(c.id) ? 'taken' : ''}" data-char="${c.id}" data-tip="${c.name} the ${c.species}: ${c.tag}${taken.has(c.id) ? ' (another player has this racer)' : ''}">
@@ -611,11 +617,15 @@ function renderLobby(L) {
   }));
   $('segOnTrack').innerHTML = TRACKS.map(t => `<button data-v="${t.id}" ${host ? '' : 'disabled'} data-tip="${t.blurb}">${t.name}</button>`).join('');
   $('segOnTrack').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { if (!host) return; sfx.click(); n.track = b.dataset.v; hostLobby(); }));
-  segSet('segOnTrack', L.track); segSet('segOnLaps', L.laps); segSet('segOnAi', L.ai); segSet('segOnDiff', L.difficulty);
-  for (const id of ['segOnLaps', 'segOnAi', 'segOnDiff']) $(id).querySelectorAll('button').forEach(b => { b.disabled = !host; });
+  segSet('segOnTrack', L.track); segSet('segOnLaps', L.laps); segSet('segOnAi', bots); segSet('segOnDiff', L.difficulty);
+  for (const id of ['segOnLaps', 'segOnDiff']) $(id).querySelectorAll('button').forEach(b => { b.disabled = !host || (id === 'segOnDiff' && !bots); });
+  $('segOnDiff').classList.toggle('off', !bots);
+  const alone = L.players.length < 2;
   $('btnOnlineStart').hidden = !host;
+  $('btnOnlineStart').disabled = alone;
+  $('btnOnlineStart').textContent = alone ? 'Waiting for players…' : 'Start race';
   if (!host) toastMenu('Waiting for the host to start the race…');
-  else if (L.players.length < 2) toastMenu('Send the code to your friends. You can also start on your own.');
+  else if (alone) toastMenu('Send the room code to your friends. You can start once someone joins.');
   else $('onStatus').textContent = '';
 }
 
@@ -624,7 +634,7 @@ async function hostCreate() {
   if (!netAvailable()) return;
   leaveOnline();
   toastMenu('Creating a room…');
-  const n = G.net = { role: 'host', myId: 'host', players: [{ id: 'host', name: 'Player 1', char: G.char }], track: G.track, laps: +S.laps, ai: 'fill', difficulty: S.difficulty, racing: false };
+  const n = G.net = { role: 'host', myId: 'host', players: [{ id: 'host', name: 'Player 1', char: G.char }], track: G.track, laps: +S.laps, ai: 0, difficulty: S.difficulty, racing: false };
   n.host = new Host({
     onJoin: (id, msg) => {
       if (G.net !== n) return;
@@ -686,8 +696,8 @@ function hostLobby() {
 
 function hostStart() {
   const n = G.net;
-  if (!n || n.role !== 'host' || n.racing) return;
-  const opts = { trackId: n.track, humans: n.players.map(p => ({ char: p.char, name: p.name })), difficulty: n.difficulty, laps: n.laps, seed: (Date.now() & 0x7fffffff), rivals: n.ai === 'none' ? 0 : 7 };
+  if (!n || n.role !== 'host' || n.racing || n.players.length < 2) return;
+  const opts = { trackId: n.track, humans: n.players.map(p => ({ char: p.char, name: p.name })), difficulty: n.difficulty, laps: n.laps, seed: (Date.now() & 0x7fffffff), rivals: Math.min(n.ai, MAX_PLAYERS - n.players.length) };
   n.racing = true; n.queue = {}; n.ack = {}; n.last = {}; n.idxOf = {}; n.steps = 0;
   beginRace(opts, 0, () => {
     n.players.forEach((p, i) => { n.idxOf[p.id] = G.R.karts.findIndex(k => k.hid === i); });

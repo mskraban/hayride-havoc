@@ -25,7 +25,7 @@ A fast 3D kart racer with real-time shadows, five themed tracks, drifting, jumps
   - **Whoopee Cushion**: dropped behind. Drive over it and you're launched with a rude noise.
   - **Hot Pepper**: a big speed boost that also blasts through grass.
   - **Bubble Gum**: a shield that pops instead of you.
-- **Online multiplayer:** up to 8 players, with computer racers filling the empty places if you like.
+- **Online multiplayer:** up to 8 players. The host sees everyone who joins and can add 0 to 6 bots to fill the grid.
 - **Plays anywhere:** keyboard, gamepad or touch, with phone layouts for portrait and landscape.
 - **Polish:** a minimap, a wrong-way warning, best laps saved in your browser, race tips for new players, a tooltip on every button, and music and sound made live with Web Audio (no audio files).
 
@@ -44,7 +44,7 @@ A fast 3D kart racer with real-time shadows, five themed tracks, drifting, jumps
 
 1. Press **Race online**, then **Create room**. You get a code like `D9YWE`.
 2. Send the code to your friends. They press **Race online**, type it in and press **Join**.
-3. Everyone picks a racer. The host picks the track, laps and computer racers, then presses **Start race**.
+3. The lobby lists everyone who joined. Everyone picks a racer. The host picks the track, laps, how many bots and how good they are, then presses **Start race** (it unlocks once at least one friend has joined).
 
 Players connect directly to each other over WebRTC, using [PeerJS](https://peerjs.com). The free PeerJS service only introduces players to each other; the race data then goes straight between browsers. Some strict work or school networks block this kind of connection.
 

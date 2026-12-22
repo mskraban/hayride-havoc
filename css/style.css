@@ -309,3 +309,10 @@ kbd { background: #2a313d; color: #fff; border: 1px solid rgba(255,255,255,.25);
 .card.taken { opacity: .45; }
 .resTable tr.human td:nth-child(2) { color: var(--accent); }
 [hidden] { display: none !important; }
+#segOnAiBtns { display: contents; }
+.playerList li.bot { opacity: .8; }
+.playerList li.bot .dot { background: #8a93a3; }
+.playerList li.open { background: transparent; border-style: dashed; opacity: .55; font-style: italic; }
+.playerList li.open .dot { background: transparent; border-style: dashed; }
+#onLobby .seg.off { opacity: .45; }
+#btnOnlineStart[disabled] { opacity: .5; cursor: default; filter: grayscale(.7); }
